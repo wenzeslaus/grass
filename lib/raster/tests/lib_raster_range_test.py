@@ -1,6 +1,7 @@
 """Tests of the range and statistics stored when writing raster rows"""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -36,6 +37,15 @@ def expected_values(map_type):
     return values[valid].astype(np.float64)
 
 
+def assert_files_stored(tools, name, map_type):
+    """The range and statistics files exist, so r.info does not compute them"""
+    misc = Path(
+        tools.g_findfile(element="cell_misc", file=name).keyval["file"].strip("'")
+    )
+    assert (misc / ("range" if map_type == "CELL" else "f_range")).is_file()
+    assert (misc / "stats").is_file()
+
+
 @pytest.mark.parametrize("map_type", ["CELL", "FCELL", "DCELL"])
 def test_range_and_stats(session, map_type):
     """Range and statistics written with the map match its values"""
@@ -43,6 +53,7 @@ def test_range_and_stats(session, map_type):
     tools.g_region(n=ROWS, s=0, w=0, e=COLS, res=1)
     tools.r_mapcalc(expression=f"values = {EXPRESSIONS[map_type]}")
     expected = expected_values(map_type)
+    assert_files_stored(tools, "values", map_type)
 
     info = tools.r_info(map="values", flags="gr").keyval
     assert info["min"] == pytest.approx(expected.min(), rel=1e-6)
