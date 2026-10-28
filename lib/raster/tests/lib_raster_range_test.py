@@ -11,30 +11,12 @@ from grass.tools import Tools
 ROWS = 3
 COLS = 9
 
-# Row 1 has only nulls and row 2 starts with nulls, so the range starts
-# with a value in the middle of a row. Values are negative and positive.
-EXPRESSIONS = {
-    "CELL": "if(row() == 1 || (row() == 2 && col() < 4), null(), "
-    "row() * col() * 3 - 25)",
-    "FCELL": "if(row() == 1 || (row() == 2 && col() < 4), null(), "
-    "float(row() * col() * 0.75 - 6.5))",
-    "DCELL": "if(row() == 1 || (row() == 2 && col() < 4), null(), "
-    "double(row() * col() * 1.25 - 11.1))",
+NULLS = "row() == 1 || (row() == 2 && col() < 4)"
+TYPES = {
+    "CELL": ("int", np.int32),
+    "FCELL": ("float", np.float32),
+    "DCELL": ("double", np.float64),
 }
-DTYPES = {"CELL": np.int32, "FCELL": np.float32, "DCELL": np.float64}
-
-
-def expected_values(map_type):
-    """Non-null values of the map of EXPRESSIONS in row-major order"""
-    row, col = np.mgrid[1 : ROWS + 1, 1 : COLS + 1]
-    if map_type == "CELL":
-        values = row * col * 3 - 25
-    elif map_type == "FCELL":
-        values = (row * col * 0.75 - 6.5).astype(np.float32)
-    else:
-        values = row * col * 1.25 - 11.1
-    valid = (row > 2) | ((row == 2) & (col >= 4))
-    return values[valid].astype(np.float64)
 
 
 def assert_files_stored(tools, name, map_type):
@@ -46,13 +28,24 @@ def assert_files_stored(tools, name, map_type):
     assert (misc / "stats").is_file()
 
 
-@pytest.mark.parametrize("map_type", ["CELL", "FCELL", "DCELL"])
-def test_range_and_stats(session, map_type):
+# Row 1 has only nulls and row 2 starts with nulls, so the range starts
+# with a value in the middle of a row. That first value is the maximum
+# (sign 1) or the minimum (sign -1). All values have the same sign, so
+# a minimum or maximum which wrongly starts at 0 would show.
+@pytest.mark.parametrize("sign", [1, -1], ids=["positive", "negative"])
+@pytest.mark.parametrize("map_type", TYPES)
+def test_range_and_stats(session, map_type, sign):
     """Range and statistics written with the map match its values"""
+    func, dtype = TYPES[map_type]
     tools = Tools(session=session)
     tools.g_region(n=ROWS, s=0, w=0, e=COLS, res=1)
-    tools.r_mapcalc(expression=f"values = {EXPRESSIONS[map_type]}")
-    expected = expected_values(map_type)
+    tools.r_mapcalc(
+        expression=f"values = if({NULLS}, null(), "
+        f"{func}({sign} * (100.25 - 10 * row() - col())))"
+    )
+    row, col = np.mgrid[1 : ROWS + 1, 1 : COLS + 1]
+    values = (sign * (100.25 - 10 * row - col)).astype(dtype)
+    expected = values[(row > 2) | ((row == 2) & (col >= 4))].astype(np.float64)
     assert_files_stored(tools, "values", map_type)
 
     info = tools.r_info(map="values", flags="gr").keyval
