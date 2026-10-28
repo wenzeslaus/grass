@@ -57,3 +57,21 @@ def test_range_and_stats(session, map_type, sign):
     assert stats["sum"] == pytest.approx(expected.sum())
     assert stats["mean"] == pytest.approx(expected.mean())
     assert stats["stddev"] == pytest.approx(expected.std())
+
+
+@pytest.mark.parametrize("map_type", TYPES)
+def test_all_null(session, map_type):
+    """A map with only nulls has no range and no values in its statistics"""
+    func = TYPES[map_type][0]
+    tools = Tools(session=session)
+    tools.g_region(n=ROWS, s=0, w=0, e=COLS, res=1)
+    tools.r_mapcalc(expression=f"values = {func}(null())")
+    assert_files_stored(tools, "values", map_type)
+
+    info = tools.r_info(map="values", flags="gr").keyval
+    assert info["min"] == "NULL"
+    assert info["max"] == "NULL"
+
+    stats = json.loads(tools.r_info(map="values", flags="s", format="json").text)
+    assert stats["n"] == 0
+    assert stats["sum"] is None
