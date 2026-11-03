@@ -1,7 +1,8 @@
 """Tests of the range and statistics stored when writing raster rows"""
 
 import json
-from pathlib import Path
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -19,13 +20,46 @@ TYPES = {
 }
 
 
-def assert_files_stored(tools, name, map_type):
-    """The range and statistics files exist, so r.info does not compute them"""
-    misc = Path(
-        tools.g_findfile(element="cell_misc", file=name).keyval["file"].strip("'")
+# Prints what reading the stored range and statistics of a map returns.
+READ_SCRIPT = """
+import ctypes
+import json
+import sys
+
+from grass.lib.gis import G_gisinit, G_mapset
+from grass.lib.raster import (
+    FPRange,
+    R_stats,
+    Range,
+    Rast_read_fp_range,
+    Rast_read_range,
+    Rast_read_rstats,
+)
+
+G_gisinit("lib_raster_range_test")
+name, map_type = sys.argv[1].encode(), sys.argv[2]
+if map_type == "CELL":
+    range_status = Rast_read_range(name, G_mapset(), ctypes.byref(Range()))
+else:
+    range_status = Rast_read_fp_range(name, G_mapset(), ctypes.byref(FPRange()))
+stats_status = Rast_read_rstats(name, G_mapset(), ctypes.byref(R_stats()))
+print(json.dumps([range_status, stats_status]))
+"""
+
+
+def assert_stored(session, name, map_type, status):
+    """The range and statistics are stored, so r.info does not compute them
+
+    The library returns -1 when the range or statistics file is missing,
+    1 when it holds values and 2 when the map has only nulls.
+    """
+    result = subprocess.run(
+        [sys.executable, "-c", READ_SCRIPT, name, map_type],
+        env=session.env,
+        stdout=subprocess.PIPE,
+        check=True,
     )
-    assert (misc / ("range" if map_type == "CELL" else "f_range")).is_file()
-    assert (misc / "stats").is_file()
+    assert json.loads(result.stdout) == [status, status]
 
 
 # Row 1 has only nulls and row 2 starts with nulls, so the range starts
@@ -46,7 +80,7 @@ def test_range_and_stats(session, map_type, sign):
     row, col = np.mgrid[1 : ROWS + 1, 1 : COLS + 1]
     values = (sign * (100.25 - 10 * row - col)).astype(dtype)
     expected = values[(row > 2) | ((row == 2) & (col >= 4))].astype(np.float64)
-    assert_files_stored(tools, "values", map_type)
+    assert_stored(session, "values", map_type, 1)
 
     info = tools.r_info(map="values", flags="gr").keyval
     assert info["min"] == pytest.approx(expected.min(), rel=1e-6)
@@ -66,7 +100,7 @@ def test_all_null(session, map_type):
     tools = Tools(session=session)
     tools.g_region(n=ROWS, s=0, w=0, e=COLS, res=1)
     tools.r_mapcalc(expression=f"values = {func}(null())")
-    assert_files_stored(tools, "values", map_type)
+    assert_stored(session, "values", map_type, 2)
 
     info = tools.r_info(map="values", flags="gr").keyval
     assert info["min"] == "NULL"
