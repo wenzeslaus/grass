@@ -1,3 +1,7 @@
+# Author: Vaclav Petras
+# Copyright (C) 2026 by the GRASS Development Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+
 """Tests of the range and statistics stored when writing raster rows"""
 
 import json
