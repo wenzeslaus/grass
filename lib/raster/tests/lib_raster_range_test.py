@@ -42,10 +42,10 @@ print(json.dumps([range_status, stats_status]))
 
 
 def assert_stored(session, name, status):
-    """The range and statistics are stored, so r.info does not compute them
+    """Check what reading the stored range and statistics returns
 
-    The library returns -1 when the range or statistics file is missing,
-    1 when it holds values and 2 when the map has only nulls.
+    Status 1 means a map with values and 2 a map with only nulls. r.info cannot
+    tell this because it computes both from the data when the files are missing.
     """
     result = subprocess.run(
         [sys.executable, "-c", READ_SCRIPT, name],
@@ -56,10 +56,9 @@ def assert_stored(session, name, status):
     assert json.loads(result.stdout) == [status, status]
 
 
-# Row 1 has only nulls and row 2 starts with nulls, so the range starts
-# with a value in the middle of a row. That first value is the maximum
-# (sign 1) or the minimum (sign -1). All values have the same sign, so
-# a minimum or maximum which wrongly starts at 0 would show.
+# Row 1 has only nulls and row 2 starts with nulls, so the range starts in the
+# middle of a row. The first value is the maximum (sign 1) or the minimum
+# (sign -1) and all values have one sign, so a range which starts at 0 fails.
 @pytest.mark.parametrize("sign", [1, -1], ids=["positive", "negative"])
 @pytest.mark.parametrize("map_type", TYPES)
 def test_range_and_stats(session, map_type, sign):
