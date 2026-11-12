@@ -75,7 +75,7 @@ def test_range_and_stats(session, map_type, sign):
     expected = values[(row > 2) | ((row == 2) & (col >= 4))].astype(np.float64)
     assert_stored(session, "values", 1)
 
-    info = tools.r_info(map="values", flags="gr").keyval
+    info = tools.r_info(map="values", flags="r", format="json")
     assert info["min"] == pytest.approx(expected.min(), rel=1e-6)
     assert info["max"] == pytest.approx(expected.max(), rel=1e-6)
 
@@ -95,9 +95,9 @@ def test_all_null(session, map_type):
     tools.r_mapcalc(expression=f"values = {func}(null())")
     assert_stored(session, "values", 2)
 
-    info = tools.r_info(map="values", flags="gr").keyval
-    assert info["min"] == "NULL"
-    assert info["max"] == "NULL"
+    info = tools.r_info(map="values", flags="r", format="json")
+    assert info["min"] is None
+    assert info["max"] is None
 
     stats = json.loads(tools.r_info(map="values", flags="s", format="json").text)
     assert stats["n"] == 0
