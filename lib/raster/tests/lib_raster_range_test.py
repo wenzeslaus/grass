@@ -79,7 +79,7 @@ def test_range_and_stats(session, map_type, sign):
     assert info["min"] == pytest.approx(expected.min(), rel=1e-6)
     assert info["max"] == pytest.approx(expected.max(), rel=1e-6)
 
-    stats = json.loads(tools.r_info(map="values", flags="s", format="json").text)
+    stats = tools.r_info(map="values", flags="s", format="json")
     assert stats["n"] == expected.size
     assert stats["sum"] == pytest.approx(expected.sum())
     assert stats["mean"] == pytest.approx(expected.mean())
@@ -99,6 +99,6 @@ def test_all_null(session, map_type):
     assert info["min"] is None
     assert info["max"] is None
 
-    stats = json.loads(tools.r_info(map="values", flags="s", format="json").text)
+    stats = tools.r_info(map="values", flags="s", format="json")
     assert stats["n"] == 0
     assert stats["sum"] is None
