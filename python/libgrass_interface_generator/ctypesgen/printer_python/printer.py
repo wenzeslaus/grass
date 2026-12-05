@@ -432,7 +432,7 @@ class WrapperPrinter:
             )
 
     def print_macro(self, macro):
-        if macro.params:
+        if macro.params is not None:
             self.print_func_macro(macro)
         else:
             self.print_simple_macro(macro)
