@@ -130,7 +130,7 @@ class WrapperPrinter:
         return res
 
     def print_macro(self, macro):
-        if macro.params:
+        if macro.params is not None:
             return {
                 "type": "macro_function",
                 "name": macro.name,
