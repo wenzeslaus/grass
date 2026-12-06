@@ -13,12 +13,6 @@ import sys
 
 import pytest
 
-IMPORT_CODE = """
-    import json
-
-    import grass.lib.gis as libgis
-"""
-
 
 @pytest.mark.skipif(
     sys.byteorder != "little",
@@ -33,16 +27,16 @@ def test_import_sets_byte_order_for_portable_output(
     during the initialization. Without the initialization, the value is
     written in the byte order of the machine.
     """
-    code = (
-        IMPORT_CODE
-        + """
+    code = """
+    import json
     from ctypes import byref, c_double, create_string_buffer
+
+    import grass.lib.gis as libgis
 
     buffer = create_string_buffer(8)
     libgis.G_xdr_put_double(buffer, byref(c_double(1.0)))
     print(json.dumps({"bytes": buffer.raw.hex()}))
 """
-    )
     result = run_code_in_environment(code, env=clean_subprocess_environment)
     assert result["bytes"] == "3ff0000000000000"
 
@@ -58,13 +52,14 @@ def test_gisinit_without_session_does_not_end_the_process(
     import and does not check the mapset, although its documentation says
     it does.
     """
-    code = (
-        IMPORT_CODE
-        + """
+    code = """
+    import json
+
+    import grass.lib.gis as libgis
+
     libgis.G_gisinit("test")
     print(json.dumps({"survived": True}))
 """
-    )
     result = run_code_in_environment(code, env=clean_subprocess_environment)
     assert result["survived"]
 

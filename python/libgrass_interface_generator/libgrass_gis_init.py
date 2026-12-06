@@ -1,6 +1,5 @@
-# Initialize the GIS library on import without checking for a mapset, so
-# Python code can use the library with or without a session. The
-# initialization sets the byte order of portable output, the compression
-# level, and, on Windows, the binary mode of files. Opening files in
-# a mapset requires it. A later G_gisinit() call does nothing.
+# Initialize the GIS library without checking for a mapset, so Python
+# code can use the library with or without a session. Functions which
+# open files in a mapset require the initialization. A later
+# G_gisinit() call returns without doing anything.
 G_no_gisinit()

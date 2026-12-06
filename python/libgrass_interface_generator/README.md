@@ -25,10 +25,9 @@ necessary patches for GRASS.
 ctypesgen 1.1.1 prints a function-like macro without parameters, e.g.,
 `#define G_no_gisinit() G__no_gisinit(GIS_H_VERSION)`, as a constant, so its
 expression, including any function call in it, is evaluated when the
-generated module is imported. This is fixed upstream after the 1.1.1 release
-in [ctypesgen#189](https://github.com/ctypesgen/ctypesgen/pull/189),
-and the patch is that change. Remove this section when updating to a version
-which includes it.
+generated module is imported. The patch below is the upstream fix from
+[ctypesgen/ctypesgen#189](https://github.com/ctypesgen/ctypesgen/pull/189),
+merged after the 1.1.1 release.
 
 ```diff
 --- python/libgrass_interface_generator/ctypesgen/printer_python/printer.py.orig
