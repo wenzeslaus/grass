@@ -6,8 +6,10 @@ Given the creation of a new release branch will typically happen right
 before RC1 of a new release series, please see assumptions in the
 `howto_release.md` document.
 
-The examples use 8.6 for the new release branch (`releasebranch_8_6`),
-which makes 8.7 the new version on the main branch.
+The text uses 8.6 as an example for the new release branch
+(`releasebranch_8_6`), which makes 8.7 the new version on the main branch.
+The commands take the versions from Git and from the source code and keep
+them in shell variables, so run them in one shell session.
 
 ## Overview
 
@@ -65,17 +67,24 @@ Now remove the bypass in _Settings_ and _Save_.
 Get the new branch and check that it contains what you expect:
 
 ```bash
-git fetch upstream
-git switch releasebranch_8_6
+git fetch --prune upstream
+BRANCH=$(git branch -r --list "upstream/releasebranch_*" \
+    --sort=-v:refname --format="%(refname:lstrip=3)" | head -n 1)
+echo "$BRANCH"
+git switch $BRANCH
 git log --max-count=5
 ```
 
 The version on the release branch does not change at this point.
 It stays a development version (e.g., 8.6.0dev) until the first release
-candidate is created (see `howto_release.md`). Check it with:
+candidate is created (see `howto_release.md`). Check it and store
+the version of the new branch for the later steps:
 
 ```bash
 ./utils/update_version.py status
+eval $(./utils/update_version.py status --bash)
+BRANCH_VERSION=$MAJOR.$MINOR
+echo "$BRANCH_VERSION"
 ```
 
 Note down the commit hash where the branch was created to record it in the
@@ -84,7 +93,7 @@ The instructions for updating the website come later in the procedure.
 The following gives that commit even after the first backports:
 
 ```bash
-git merge-base upstream/main upstream/releasebranch_8_6
+git merge-base upstream/main upstream/$BRANCH
 ```
 
 ## Increase Version on the main Branch
@@ -101,6 +110,9 @@ Update the version in the source code (use `minor` or `major`):
 
 ```bash
 ./utils/update_version.py minor
+eval $(./utils/update_version.py status --bash)
+MAIN_VERSION=$MAJOR.$MINOR
+echo "$MAIN_VERSION"
 ```
 
 If you are using a clone you use for building GRASS,
@@ -114,7 +126,8 @@ or executable name (e.g., `grass86`). Currently, these are the Dockerfiles
 and links to the manual in `doc/python_intro.md`. Replace the version there:
 
 ```bash
-sed -i "s/grass86/grass87/g" Dockerfile docker/*/Dockerfile \
+sed -i "s/grass${BRANCH_VERSION/./}/grass${MAIN_VERSION/./}/g" \
+    Dockerfile docker/*/Dockerfile \
     .github/workflows/osgeo4w.yml doc/python_intro.md
 ```
 
@@ -122,15 +135,16 @@ Then, search for all other mentions of the version to see
 if they need to be updated, for example:
 
 ```bash
-git grep -n -I -E "grass8.?6" -- ":!locale" ":!doc/development"
-git grep -n -I -E "(^|[^0-9.])8[._]6([^0-9]|$)" -- ":!locale" ":!doc/development"
+git grep -n -I -E "grass${BRANCH_VERSION/./.?}" \
+    -- ":!locale" ":!doc/development"
+git grep -n -I -E "(^|[^0-9.])${BRANCH_VERSION/./[._]}([^0-9]|$)" \
+    -- ":!locale" ":!doc/development"
 ```
 
 Not all matches are to be changed. Statements about when a feature was
 introduced (e.g., "since 8.6") stay as they are, and so do examples which
 are not tied to the current version. The search skips translations and
-this directory. Update the examples in this document and in
-`howto_release.md` only if it helps the next person.
+this directory.
 
 After the check and update, commit
 
@@ -154,7 +168,7 @@ to a milestone according to the version on the main branch.
 
 Renovate updates dependencies only on the branches listed in its configuration,
 so add the new branch to `baseBranchPatterns` in `renovate.json5`
-in a PR to the main branch:
+in a PR to the main branch, for example:
 
 ```text
 "baseBranchPatterns" : [
@@ -174,8 +188,9 @@ Create the label in the same way as the existing ones
 in the web interface or with GitHub CLI:
 
 ```bash
-gh label create "backport to 8.6" --repo OSGeo/grass --color fcbaed \
-    --description "PR needs to be backported to release branch 8.6"
+gh label create "backport to $BRANCH_VERSION" --repo OSGeo/grass \
+    --color fcbaed \
+    --description "PR needs to be backported to release branch $BRANCH_VERSION"
 ```
 
 ### Milestones
@@ -190,7 +205,7 @@ Create the missing one at <https://github.com/OSGeo/grass/milestones>
 or with GitHub CLI:
 
 ```bash
-gh api repos/OSGeo/grass/milestones -f title="8.7.0"
+gh api repos/OSGeo/grass/milestones -f title="$MAIN_VERSION.0"
 ```
 
 Open issues and PRs in the milestone of the upcoming release (8.6.0) which
@@ -203,7 +218,9 @@ This part requires access to the server and needs to be done by one of the
 development coordinators.
 
 On grass.osgeo.org (grasslxd), new version directories need to be created
-for the new version on the main branch:
+for the new version on the main branch. The variables from the previous
+steps are not available on the server, so set the version by hand
+(here for 8.7):
 
 ```bash
 cd /var/www/code_and_data/
@@ -294,10 +311,14 @@ git fetch upstream
 git rebase upstream/main
 ```
 
-Create the branch:
+Create the branch named after the version which is on the main branch
+before the increase:
 
 ```bash
-git switch -c releasebranch_8_6
+eval $(./utils/update_version.py status --bash)
+BRANCH=releasebranch_${MAJOR}_${MINOR}
+echo "$BRANCH"
+git switch -c $BRANCH
 ```
 
 Push the version to the upstream repo:
