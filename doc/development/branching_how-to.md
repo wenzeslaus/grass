@@ -9,7 +9,9 @@ before RC1 of a new release series, please see assumptions in the
 The text uses 8.6 as an example for the new release branch
 (`releasebranch_8_6`), which makes 8.7 the new version on the main branch.
 The commands take the versions from Git and from the source code and keep
-them in shell variables, so run them in one shell session.
+them in Bash variables, so run them in one terminal. If you continue in
+a new terminal, set them again by hand (e.g., `BRANCH=releasebranch_8_6`,
+`BRANCH_VERSION=8.6`, and `MAIN_VERSION=8.7`).
 
 ## Overview
 
@@ -64,7 +66,9 @@ Now remove the bypass in _Settings_ and _Save_.
 
 ## Check the New Branch
 
-Get the new branch and check that it contains what you expect:
+Get the new branch and check that it contains what you expect.
+The following picks the newest release branch, so the name printed should be
+the one you just created:
 
 ```bash
 git fetch --prune upstream
@@ -188,7 +192,7 @@ Create the label in the same way as the existing ones
 in the web interface or with GitHub CLI:
 
 ```bash
-gh label create "backport to $BRANCH_VERSION" --repo OSGeo/grass \
+gh label create "backport to ${BRANCH_VERSION:?}" --repo OSGeo/grass \
     --color fcbaed \
     --description "PR needs to be backported to release branch $BRANCH_VERSION"
 ```
@@ -205,7 +209,7 @@ Create the missing one at <https://github.com/OSGeo/grass/milestones>
 or with GitHub CLI:
 
 ```bash
-gh api repos/OSGeo/grass/milestones -f title="$MAIN_VERSION.0"
+gh api repos/OSGeo/grass/milestones -f title="${MAIN_VERSION:?}.0"
 ```
 
 Open issues and PRs in the milestone of the upcoming release (8.6.0) which
@@ -218,9 +222,7 @@ This part requires access to the server and needs to be done by one of the
 development coordinators.
 
 On grass.osgeo.org (grasslxd), new version directories need to be created
-for the new version on the main branch. The variables from the previous
-steps are not available on the server, so set the version by hand
-(here for 8.7):
+for the new version on the main branch (set `VER` by hand, here for 8.7):
 
 ```bash
 cd /var/www/code_and_data/
@@ -311,8 +313,7 @@ git fetch upstream
 git rebase upstream/main
 ```
 
-Create the branch named after the version which is on the main branch
-before the increase:
+Create the branch named after the current version on the main branch:
 
 ```bash
 eval $(./utils/update_version.py status --bash)
