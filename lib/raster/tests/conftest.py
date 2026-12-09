@@ -32,11 +32,13 @@ def crs_session_for_module(tmp_path_factory):
     """Module-scoped session in a project with EPSG:3358
 
     Linking a file with r.external needs a project with a CRS.
-    The project has only the default region of one cell.
+    The region of 30 rows and 20 columns is saved as the default region,
+    so each new mapset in the project starts with it.
     """
     project = tmp_path_factory.mktemp("crs") / "project"
     gs.create_project(project, epsg=3358)
     with gs.setup.init(project, env=os.environ.copy()) as session:
+        Tools(session=session).g_region(n=30, s=0, w=0, e=20, res=1, flags="s")
         yield session
 
 
@@ -44,8 +46,7 @@ def crs_session_for_module(tmp_path_factory):
 def crs_session(crs_session_for_module):
     """A session in a temporary mapset of the project with a CRS
 
-    The mapset starts with the default region of one cell, so a test
-    needs to set the region it works in.
+    The mapset starts with the region of crs_session_for_module.
     """
     with TemporaryMapsetSession(env=crs_session_for_module.env) as session:
         yield session
