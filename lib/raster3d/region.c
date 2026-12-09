@@ -307,8 +307,6 @@ void Rast3d_location2coord_double(RASTER3D_Region *region, double north,
                                   double *z)
 {
     LOCATION_TO_COORD(region, north, east, top, x, y, z);
-
-    G_debug(4, "Rast3d_location2coord_double x %f y %f z %f\n", *x, *y, *z);
 }
 
 /*!
@@ -375,7 +373,4 @@ void Rast3d_coord2location(RASTER3D_Region *region, double x, double y,
                            double z, double *north, double *east, double *top)
 {
     COORD_TO_LOCATION(region, x, y, z, north, east, top);
-
-    G_debug(4, "Rast3d_coord2location north %g east %g top %g\n", *north, *east,
-            *top);
 }
