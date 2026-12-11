@@ -20,6 +20,33 @@ Currently installed version:
 It is highly encouraged to report [upstreams](https://github.com/ctypesgen/ctypesgen)
 necessary patches for GRASS.
 
+#### Print macros without parameters as functions
+
+ctypesgen 1.1.1 prints a function-like macro without parameters, e.g.,
+`#define G_no_gisinit() G__no_gisinit(GIS_H_VERSION)`, as a constant, so its
+expression, including any function call in it, is evaluated when the
+generated module is imported. The patch below is the upstream fix from
+[ctypesgen/ctypesgen#189](https://github.com/ctypesgen/ctypesgen/pull/189),
+merged after the 1.1.1 release.
+
+```diff
+--- python/libgrass_interface_generator/ctypesgen/printer_python/printer.py.orig
++++ python/libgrass_interface_generator/ctypesgen/printer_python/printer.py
+@@ -434,7 +434,9 @@
+     def print_macro(self, macro):
+-        if macro.params:
+-            self.print_func_macro(macro)
+-        else:
++        # important: must check precisely against None because params may be
++        # an empty list for a func macro
++        if macro.params is None:
+             self.print_simple_macro(macro)
++        else:
++            self.print_func_macro(macro)
+ 
+     def print_simple_macro(self, macro):
+```
+
 #### Add `bool` ctypes type map for C23 support
 
 Add bool to ctypes type map. This change is needed for C23 support, where

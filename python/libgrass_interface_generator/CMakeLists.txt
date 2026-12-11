@@ -60,6 +60,9 @@ set(stats_HDRS stats.h defs/stats.h)
 set(raster3d_HDRS raster3d.h defs/raster3d.h)
 set(cluster_HDRS cluster.h defs/cluster.h)
 
+# Python code added at the end of the generated module.
+set(gis_INSERT_FILE ${CMAKE_CURRENT_SOURCE_DIR}/libgrass_gis_init.py)
+
 set(proj_INCHDRS ${PROJ_INCLUDE_DIRS} ${GDAL_INCLUDE_DIRS})
 set(vector_INCHDRS ${PostgreSQL_INCLUDE_DIRS} ${GDAL_INCLUDE_DIRS})
 set(vedit_INCHDRS ${PostgreSQL_INCLUDE_DIRS} ${GDAL_INCLUDE_DIRS})
@@ -110,7 +113,7 @@ foreach(module ${MODULES})
     set(output_file "${OUTDIR}/${GRASS_INSTALL_PYDIR}/grass/lib/${module}.py")
     add_custom_command(
         OUTPUT ${output_file}
-        DEPENDS ${${module}_LIBS}
+        DEPENDS ${${module}_LIBS} ${${module}_INSERT_FILE}
         COMMAND
             ${CMAKE_COMMAND} -DCTYPESGEN_PY=${CMAKE_CURRENT_SOURCE_DIR}/run.py
             -DPython3_EXECUTABLE=${Python3_EXECUTABLE}
@@ -122,8 +125,8 @@ foreach(module ${MODULES})
             -DGRASS_INSTALL_DEMODIR=${GRASS_INSTALL_DEMODIR}
             -DGRASS_INSTALL_LIBDIR=${GRASS_INSTALL_LIBDIR}
             -DRUNTIME_GISBASE=${RUNTIME_GISBASE} -DOUT_FILE=${output_file}
-            -DMSVC=${MSVC} -DAPPLE=${APPLE}
-            -DGRASS_VERSION_NUMBER=${GRASS_VERSION_NUMBER}
+            "-DINSERT_FILE=${${module}_INSERT_FILE}" -DMSVC=${MSVC}
+            -DAPPLE=${APPLE} -DGRASS_VERSION_NUMBER=${GRASS_VERSION_NUMBER}
             -DGRASS_VERSION_MAJOR=${GRASS_VERSION_MAJOR}
             -DGRASS_VERSION_MINOR=${GRASS_VERSION_MINOR} -P
             ${CMAKE_SOURCE_DIR}/cmake/ctypesgen.cmake
