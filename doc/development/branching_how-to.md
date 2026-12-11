@@ -16,14 +16,15 @@ a new terminal, set them again by hand (e.g., `BRANCH=releasebranch_8_6`,
 ## Overview
 
 Creating a release branch consists of the following steps.
-Do the first three in one go. Until the version is increased,
+Prepare the main branch in the days before. Then do the check of its state
+and steps two and three in one go. Until the version is increased,
 the main branch and the release branch carry the same version.
 
-1. [Check the state of the main branch](#before-you-start).
+1. [Prepare the main branch, then check its state](#before-you-start).
 2. [Create the branch](#create-a-new-branch) (needs a temporary change of
    the repository settings).
 3. [Increase the version on the main branch](#increase-version-on-the-main-branch)
-   (a PR, create the milestone for the new version before merging it).
+   (a PR, the milestone for the new version needs to exist before it is merged).
 4. [Put the manual for the new version online](#manual-for-the-new-version)
    right after the version is increased (done by a development coordinator,
    needs the new directories on the server).
@@ -35,6 +36,26 @@ the main branch and the release branch carry the same version.
 8. [Update the website](#website-updates).
 
 ## Before You Start
+
+The first release candidate is created right after the branch, so that
+nothing is backported to the new branch in between. Prepare the main branch
+in the days before:
+
+1. Create the [milestones](#milestones) for the version which comes after
+   the release (e.g., 8.7.0) and for the first micro release (e.g., 8.6.1),
+   if they do not exist.
+2. Announce a soft freeze of the main branch in the release topic at
+   <https://discourse.osgeo.org> and in a pinned GitHub issue. Until the
+   branch is created, only documentation, tests, CI changes, and safe bug
+   fixes are merged.
+3. Go through the open PRs and issues in the milestone of the release
+   (e.g., 8.6.0). Merge what is ready and move the rest, bug fixes to the
+   micro release, and drafts and everything else to the next version.
+   Assign open PRs without a milestone to the next version, too. When such
+   a PR is merged before the branch is created, change its milestone to the
+   release (a milestone which is already set is kept on merge).
+4. If a workaround for a problem in a dependency is merged, open an issue
+   for its removal which links the PR.
 
 The release branch starts from the latest commit on the main branch, so check
 that the CI checks pass for that commit, e.g., at
@@ -166,7 +187,7 @@ git push --set-upstream origin update-version
 
 Create a PR and review and merge it as soon as possible to avoid having
 the wrong version on the branch in case other PRs need to be merged.
-Before the PR is merged, create the milestone for the new version
+The milestone for the new version needs to exist before the PR is merged
 (see [Milestones](#milestones) below) because merged PRs are assigned
 to a milestone according to the version on the main branch.
 
@@ -209,16 +230,13 @@ to (see `.github/workflows/milestones.yml`), so a milestone needs to exist
 for the new version on the main branch (8.7.0). The milestone for the first
 release from the new branch (8.6.0) exists already because PRs merged
 to the main branch were assigned to it.
-Create the missing one at <https://github.com/OSGeo/grass/milestones>
-or with GitHub CLI:
+If the milestone for the new version was not created
+[before branching](#before-you-start), create it at
+<https://github.com/OSGeo/grass/milestones> or with GitHub CLI:
 
 ```bash
 gh api repos/OSGeo/grass/milestones -f title="${MAIN_VERSION:?}.0"
 ```
-
-Open issues and PRs in the milestone of the upcoming release (8.6.0) which
-will not be part of that release need to be moved to another milestone.
-This can be done any time before the release.
 
 ## Server Updates
 
