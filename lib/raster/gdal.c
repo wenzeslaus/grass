@@ -189,7 +189,7 @@ static void read_gdal_options(void)
     p = G_find_key_value("directory", key_val);
     if (!p)
         p = "gdal";
-    if (*p == '/') {
+    if (G_is_absolute_path(p)) {
         st->opts.dir = G_store(p);
     }
     else {
