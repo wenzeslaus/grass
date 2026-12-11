@@ -24,11 +24,15 @@ the main branch and the release branch carry the same version.
    the repository settings).
 3. [Increase the version on the main branch](#increase-version-on-the-main-branch)
    (a PR, create the milestone for the new version before merging it).
-4. [Update the GitHub repository](#github-repository-updates):
+4. [Put the manual for the new version online](#manual-for-the-new-version)
+   right after the version is increased (done by a development coordinator,
+   needs the new directories on the server).
+5. [Update the GitHub repository](#github-repository-updates):
    Renovate configuration, backport label, and milestones.
-5. [Update the server](#server-updates) (done by a development coordinator).
-6. [Update the grass-addons repo](#updates-of-grass-addon-repo).
-7. [Update the website](#website-updates).
+6. [Update the rest of the server](#server-updates)
+   (done by a development coordinator).
+7. [Update the grass-addons repo](#updates-of-grass-addon-repo).
+8. [Update the website](#website-updates).
 
 ## Before You Start
 
@@ -232,6 +236,35 @@ mkdir -p ${VER}/manuals \
                 ${VER}/binary/mswindows/native \
                 ${VER}/binary/linux/snapshot
 ```
+
+### Manual for the New Version
+
+The manual for the new version on the main branch needs to be online right
+after the version is increased. _g.manual_ and the GUI link to the online
+manual of the running version (`grassXY/manuals`), so until the manual is
+online, these links lead to a missing page in builds of the main branch.
+
+The manual is published by `fetch_unpack_manual_GHA.sh` (see the cronjobs
+below), which takes the manual built for the main branch on GitHub and
+unpacks it to the directory given by `GRASSSDEVEL`. Set `GRASSSDEVEL` to
+the new version (e.g., 87) and run the script, or wait for its next
+scheduled run (every six hours). Change the versions in the other _preview_
+jobs only after the manual is online because the preview build copies
+the manual of its version to `grass-devel`.
+
+The directory created above needs to exist. Otherwise, the script does not
+publish the manual and does not report it. Check that the manual is online,
+i.e., that the response is 200 and not 404 (here for 8.7):
+
+```bash
+curl -I "https://grass.osgeo.org/grass87/manuals/index.html"
+```
+
+The manual of the release branch version (e.g., grass86) stays online as it
+was last published from the main branch until the _current stable_ jobs are
+switched to the new branch (see below).
+
+### Other Server Updates
 
 Update the `grass-devel` redirect and the winGRASS development packages
 as described for new branches in `howto_release.md`
