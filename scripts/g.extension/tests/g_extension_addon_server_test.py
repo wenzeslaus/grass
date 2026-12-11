@@ -1,7 +1,8 @@
-"""Test finding the precompiled addons for MS-Windows on an alternative server
+"""Test getting the precompiled addons for MS-Windows
 
-The functions under test only build and check URLs, so the test runs on
-every platform against a local HTTP server and against a file:// URL.
+The functions under test build and check URLs and install from a ZIP, none of
+which needs MS-Windows, so the test runs on every platform against a local
+HTTP server, a file:// URL, and local ZIP files.
 """
 
 import functools
@@ -9,6 +10,7 @@ import http.server
 import importlib.util
 import os
 import threading
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -182,3 +184,85 @@ def test_default_server(g_extension, monkeypatch):
         g_extension.windows_addons_directory()
         == f"https://grass.osgeo.org/addons/grass8/binaries/{PLATFORM}/{VERSION}"
     )
+
+
+def write_zip(path, files):
+    """Write a ZIP with the given directories (ending in /) and files"""
+    with zipfile.ZipFile(path, "w") as archive:
+        for name in files:
+            archive.writestr(name, "" if name.endswith("/") else f"# {name}\n")
+
+
+@pytest.fixture
+def install_win(g_extension, tmp_path, monkeypatch):
+    """Call install_extension_win with a temporary prefix and directory"""
+    prefix = tmp_path / "addons"
+    prefix.mkdir()
+    work = tmp_path / "work"
+    work.mkdir()
+    # The function changes the current directory to its temporary directory.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(g_extension, "TMPDIR", str(work), raising=False)
+
+    def install(name, zip_path):
+        monkeypatch.setattr(
+            g_extension,
+            "options",
+            {"extension": name, "prefix": str(prefix)},
+            raising=False,
+        )
+        return g_extension.install_extension_win(name, url=str(zip_path))
+
+    return install, prefix
+
+
+def test_zip_with_directories_only(install_win, tmp_path):
+    """A ZIP with only directories (a build without files) is an error"""
+    install, prefix = install_win
+    zip_path = tmp_path / "r.empty.zip"
+    write_zip(
+        zip_path, ["bin/", "docs/", "docs/html/", "docs/man/", "docs/man/man1/", "etc/"]
+    )
+    previous = gs.set_raise_on_error(True)
+    try:
+        with pytest.raises(ScriptError, match="<r.empty> contains no files"):
+            install("r.empty", zip_path)
+    finally:
+        gs.set_raise_on_error(previous)
+    assert not any(prefix.iterdir())
+
+
+def test_zip_with_files(install_win, tmp_path):
+    """A ZIP in the layout of the project server is installed"""
+    install, prefix = install_win
+    zip_path = tmp_path / "r.full.zip"
+    write_zip(
+        zip_path,
+        [
+            "bin/",
+            "bin/r.full.bat",
+            "docs/html/r.full.html",
+            "etc/",
+            "scripts/r.full.py",
+        ],
+    )
+    code, modules, files = install("r.full", zip_path)
+    assert {Path(file).name for file in files} == {
+        "r.full.bat",
+        "r.full.html",
+        "r.full.py",
+    }
+    assert code == 0
+    assert modules == {"r.full"}
+    assert (prefix / "scripts" / "r.full.py").is_file()
+
+
+def test_zip_with_files_only_in_etc(install_win, tmp_path):
+    """A GUI addon with files only under etc is installed"""
+    install, prefix = install_win
+    zip_path = tmp_path / "wx.gui.zip"
+    write_zip(zip_path, ["bin/", "docs/", "docs/html/", "etc/", "etc/wxpython/gui.py"])
+    code, modules, files = install("wx.gui", zip_path)
+    assert code == 0
+    assert modules == set()
+    assert (prefix / "etc" / "wxpython" / "gui.py").is_file()
