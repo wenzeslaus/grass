@@ -133,11 +133,11 @@ GRASS project server (<code>https://grass.osgeo.org/addons/</code>) by default.
 The ZIPs for the GRASS version and the CPU architecture in use are taken from
 there, for example from
 <code>.../addons/grass8/binaries/osgeo4w-x86_64/8.6.0/</code>. The addon
-listing (<code>g.extension -l</code>, <code>-c</code>, <code>-g</code>) comes
-from the general addon index of the server, which also includes addons which
-did not compile for MS-Windows, so an addon from the listing may fail to
-install. A private addon server can be used instead by setting
-<code>ADDONS_BASE_URL</code>. The setting affects both the addon listing and
+listing (<code>g.extension -l</code>, <code>-c</code>, <code>-g</code>) shows
+the addons compiled for the GRASS version in use when the server provides
+their list. This is not guaranteed, and the listing otherwise shows all
+addons, so an addon from the listing may fail to install. A private addon
+server can be used instead by setting <code>ADDONS_BASE_URL</code>. The setting affects both the addon listing and
 the install download URL, so listing and install then always come from the
 same place.
 

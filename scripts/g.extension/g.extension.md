@@ -114,12 +114,12 @@ On MS-Windows, *g.extension* downloads precompiled addon ZIPs from the GRASS
 project server (`https://grass.osgeo.org/addons/`) by default. The ZIPs for the
 GRASS version and the CPU architecture in use are taken from there, for example
 from `.../addons/grass8/binaries/osgeo4w-x86_64/8.6.0/`. The addon listing
-(`g.extension -l`, `-c`, `-g`) comes from the general addon index of the server,
-which also includes addons which did not compile for MS-Windows, so an addon
-from the listing may fail to install. A private addon server can be used instead
-by setting `ADDONS_BASE_URL`. The setting affects both the addon listing and the
-install download URL, so listing and install then always come from the same
-place.
+(`g.extension -l`, `-c`, `-g`) shows the addons compiled for the GRASS version
+in use when the server provides their list. This is not guaranteed, and the
+listing otherwise shows all addons, so an addon from the listing may fail to
+install. A private addon server can be used instead by setting
+`ADDONS_BASE_URL`. The setting affects both the addon listing and the install
+download URL, so listing and install then always come from the same place.
 
 The base URL may point at any of these directories, which *g.extension* tries
 in this order, using the first one which has the `modules.xml` file (the addon

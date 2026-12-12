@@ -9,6 +9,7 @@ import http.server
 import importlib.util
 import os
 import threading
+import types
 from pathlib import Path
 
 import pytest
@@ -182,3 +183,65 @@ def test_default_server(g_extension, monkeypatch):
         g_extension.windows_addons_directory()
         == f"https://grass.osgeo.org/addons/grass8/binaries/{PLATFORM}/{VERSION}"
     )
+
+
+@pytest.fixture
+def project_server(g_extension, tmp_path, monkeypatch):
+    """Directory with the precompiled addons on a local copy of the project server
+
+    The copy is used through a file:// URL, with no alternative server set.
+    """
+    monkeypatch.setattr(g_extension, "ADDONS_SERVER_URL", tmp_path.as_uri())
+    monkeypatch.delenv("GRASS_ADDONS_BASE_URL", raising=False)
+    monkeypatch.setattr(gs, "gisenv", lambda *args, **kwargs: {})
+    directory = tmp_path / "grass8" / "binaries" / PLATFORM / VERSION
+    directory.mkdir(parents=True)
+    return directory
+
+
+def test_listing_directory_with_list(g_extension, project_server):
+    """The directory with the precompiled addons is used when it lists them"""
+    (project_server / "modules.xml").write_text("<addons/>")
+    assert g_extension.windows_listing_directory() == project_server.as_uri()
+
+
+def test_listing_directory_without_list(g_extension, project_server):
+    """Without a list next to the precompiled addons, there is no directory"""
+    assert g_extension.windows_listing_directory() is None
+
+
+def test_listing_directory_server_failure(g_extension, tmp_path, monkeypatch):
+    """An HTTP error other than a missing file ends the listing"""
+    handler = functools.partial(Handler, directory=str(tmp_path))
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(
+        g_extension,
+        "ADDONS_SERVER_URL",
+        f"http://127.0.0.1:{httpd.server_address[1]}/down",
+    )
+    monkeypatch.delenv("GRASS_ADDONS_BASE_URL", raising=False)
+    monkeypatch.setattr(gs, "gisenv", lambda *args, **kwargs: {})
+    previous = gs.set_raise_on_error(True)
+    try:
+        with pytest.raises(ScriptError, match="HTTP Error 503"):
+            g_extension.windows_listing_directory()
+    finally:
+        gs.set_raise_on_error(previous)
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_listing_url_on_windows(g_extension, project_server, monkeypatch):
+    """On MS-Windows, the addons are listed from the list next to the ZIP files
+
+    Only the platform seen by the script is changed, not the one of the
+    process, which the standard library uses.
+    """
+    monkeypatch.setattr(g_extension, "sys", types.SimpleNamespace(platform="win32"))
+    general = f"{g_extension.ADDONS_SERVER_URL}/grass8/"
+    assert g_extension.resolve_xmlurl_prefix("", source="official") == general
+    (project_server / "modules.xml").write_text("<addons/>")
+    url = g_extension.resolve_xmlurl_prefix("", source="official")
+    assert url == f"{project_server.as_uri()}/"
