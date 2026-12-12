@@ -1689,6 +1689,19 @@ def windows_addons_directory():
     return alternative_addons_directory(base, platform, version)
 
 
+def windows_listing_directory():
+    """Return URL of the directory with the precompiled addons if it lists them
+
+    The project server may list the addons compiled for the GRASS version and
+    platform in ``modules.xml`` next to the ZIP files. Returns None when the
+    file is not there, so that the general addon index is used instead.
+    """
+    directory = windows_addons_directory()
+    if url_error(f"{directory}/modules.xml") is None:
+        return directory
+    return None
+
+
 @cache
 def alternative_addons_directory(base, platform, version):
     """Return URL of the directory with the addons on an alternative server
@@ -2736,6 +2749,8 @@ def resolve_xmlurl_prefix(url, source=None):
             # the ZIP files. The redirection is not implemented for other
             # systems, where the setting does nothing.
             url = windows_addons_directory() + "/"
+        elif sys.platform == "win32" and (directory := windows_listing_directory()):
+            url = directory + "/"
         else:
             # Define branch to fetch from (latest or current version)
             version_branch = get_version_branch(VERSION[0])
