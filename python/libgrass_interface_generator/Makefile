@@ -102,10 +102,13 @@ $(DSTDIR)/ctypes_preamble.py: $(OBJDIR)/ctypes_preamble.py
 $(DSTDIR)/%.py: $(OBJDIR)/%.py | $(DSTDIR)
 	$(INSTALL_DATA) $< $@
 
+# Python code added at the end of the generated module.
+gis_INSERT_FILE = libgrass_gis_init.py
+
 define module_rule
 $(1)_DEPS = $$(patsubst %.h,$(ARCH_INCDIR)/%.h,$$($(1)_HDRS))
-$(OBJDIR)/$(1).py: $$($(1)_DEPS) | $(OBJDIR)
-	$$(call run_grass,$(CTYPESGEN) $(CTYPESFLAGS) $$($(1)_LIBS) $$($(1)_INC) $(EXTRA_LIBS) $$($(1)_DEPS) -o $$@)
+$(OBJDIR)/$(1).py: $$($(1)_DEPS) $$($(1)_INSERT_FILE) | $(OBJDIR)
+	$$(call run_grass,$(CTYPESGEN) $(CTYPESFLAGS) $$($(1)_LIBS) $$($(1)_INC) $(EXTRA_LIBS) $$($(1)_DEPS) $$(addprefix --insert-file ,$$($(1)_INSERT_FILE)) -o $$@)
 endef
 $(foreach module,$(MODULES),$(eval $(call module_rule,$(module))))
 

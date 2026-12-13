@@ -65,12 +65,17 @@ foreach(HDR ${HDRS})
     list(APPEND HEADERS "${OUTDIR}/${GRASS_INSTALL_INCLUDEDIR}/grass/${HDR}")
 endforeach()
 
+set(INSERT_ARGS)
+if(INSERT_FILE)
+    list(APPEND INSERT_ARGS "--insert-file" "${INSERT_FILE}")
+endif()
+
 message(STATUS "Generating ${OUT_FILE}")
 execute_process(
     COMMAND
         ${Python3_EXECUTABLE} ${CTYPESGEN_PY} --cpp ${CTYPESFLAGS}
         --no-embed-preamble --strip-build-path ${RUNTIME_GISBASE} ${INC_HEADERS}
-        ${LIBRARIES} ${DEFINES} -o ${OUT_FILE} ${HEADERS}
+        ${LIBRARIES} ${DEFINES} ${INSERT_ARGS} -o ${OUT_FILE} ${HEADERS}
     OUTPUT_VARIABLE ctypesgen_OV
     ERROR_VARIABLE ctypesgen_EV
     RESULT_VARIABLE ctypesgen_RV
