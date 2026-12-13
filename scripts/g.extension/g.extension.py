@@ -1755,6 +1755,14 @@ def install_extension_win(name, url=None):
         directory=srcdir,
         tmpdir=TMPDIR,
     )
+    # A build which produced nothing leaves a ZIP with only the directories.
+    if not any(files for _root, _dirs, files in os.walk(srcdir)):
+        gs.fatal(
+            _(
+                "The precompiled addon <{name}> contains no files ({url})."
+                " The addon was probably not built for this platform."
+            ).format(name=name, url=url)
+        )
 
     # collect module names and file names
     module_list = []
