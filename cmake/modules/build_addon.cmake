@@ -366,14 +366,19 @@ function(_build_addon)
         set(_out_md_file ${OUTDIR}/${GRASSAddon_MkdocsDIR}/${G_NAME}.md)
         set(_out_man_file ${OUTDIR}/${GRASSAddon_ManDIR}/${G_NAME}.1)
 
+        # Scripts look up the files the addon has in etc through GRASS_ADDON_BASE
+        # (get_lib_path), and the build output has the layout of an installed addon.
+        set(_addon_base GRASS_ADDON_BASE=${OUTDIR})
+
         add_custom_command(
             OUTPUT ${_out_md_file}
             COMMAND
                 ${CMAKE_COMMAND} -E copy ${G_SRC_DIR}/${G_NAME}.md
                 ${CMAKE_CURRENT_BINARY_DIR}/${G_NAME}.md
             COMMAND
-                ${env_command} ${G_PYTHONPATH} GISBASE=$ENV{GISBASE}
-                GISRC=$ENV{GISRC} VERSION_NUMBER=${GRASS_VERSION_STRING}
+                ${env_command} ${G_PYTHONPATH} ${_addon_base}
+                GISBASE=$ENV{GISBASE} GISRC=$ENV{GISRC}
+                VERSION_NUMBER=${GRASS_VERSION_STRING}
                 VERSION_DATE=${GRASS_VERSION_DATE} ${_execute}
                 ${OUTDIR}/${install_dest}/${G_NAME}${SCRIPT_EXT}
                 --md-description < ${null_device} > ${_tmp_md_file}
@@ -401,8 +406,9 @@ function(_build_addon)
                     ${CMAKE_COMMAND} -E copy ${G_SRC_DIR}/${G_NAME}.html
                     ${CMAKE_CURRENT_BINARY_DIR}/${G_NAME}.html
                 COMMAND
-                    ${env_command} ${G_PYTHONPATH} GISBASE=$ENV{GISBASE}
-                    GISRC=$ENV{GISRC} VERSION_NUMBER=${GRASS_VERSION_STRING}
+                    ${env_command} ${G_PYTHONPATH} ${_addon_base}
+                    GISBASE=$ENV{GISBASE} GISRC=$ENV{GISRC}
+                    VERSION_NUMBER=${GRASS_VERSION_STRING}
                     VERSION_DATE=${GRASS_VERSION_DATE} ${_execute}
                     ${OUTDIR}/${install_dest}/${G_NAME}${SCRIPT_EXT}
                     --html-description < ${null_device} | ${search_command}
