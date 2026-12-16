@@ -1,5 +1,6 @@
 """Test g.extension"""
 
+import re
 import sys
 
 import pytest
@@ -9,6 +10,12 @@ import pytest
 @pytest.mark.parametrize("name", ["r.stream.distance", "r.lake.series"])
 def test_install(tools, name):
     """Test that a tools installs and gives help message"""
+    # On Windows, g.extension downloads addons precompiled for the exact version.
+    # They are published for releases and for the main branch (e.g., 8.6.0dev),
+    # but not for development versions on release branches (e.g., 8.6.1dev).
+    version = tools.g_version(format="json")["version"]
+    if sys.platform.startswith("win") and re.search(r"\.[1-9]\d*dev$", version):
+        pytest.skip(f"No precompiled addons for {version}")
     tools.g_extension(extension=name)
     assert tools.call_cmd([name, "--help"]).stderr
 
