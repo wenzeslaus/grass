@@ -198,27 +198,100 @@ generated files.
 ```
 <!-- markdownlint-enable line-length -->
 
-#### Windows specific patches
+#### Report why a library could not be loaded
 
-Patch for OSGeo4W packaging, adapted from
-<https://github.com/jef-n/OSGeo4W/blob/master/src/grass/osgeo4w/patch>
+The loader tried all candidate paths and then reported only the library name.
+This patch lists each path tried with the error of the dynamic linker, or that
+the file does not exist, and tries each path only once.
 
 ```diff
 --- ctypesgen/libraryloader.py.orig
 +++ ctypesgen/libraryloader.py
-@@ -372,6 +372,12 @@ class WindowsLibraryLoader(LibraryLoader):
+@@ -93,16 +93,24 @@
 
-     name_formats = ["%s.dll", "lib%s.dll", "%slib.dll", "%s"]
+     def __call__(self, libname):
+         """Given the name of a library, load it."""
+-        paths = self.getpaths(libname)
+-
+-        for path in paths:
+-            # noinspection PyBroadException
++        errors = {}
++        for path in self.getpaths(libname):
++            if path in errors:
++                continue
++            if os.path.isabs(path) and not os.path.exists(path):
++                errors[path] = "file not found"
++                continue
+             try:
+                 return self.Lookup(path)
+-            except Exception:  # pylint: disable=broad-except
+-                pass
++            except OSError as error:
++                errors[path] = error
 
-+    def __init__(self):
-+        super().__init__()
-+        for p in os.getenv("PATH").split(";"):
-+            if os.path.exists(p) and hasattr(os, "add_dll_directory"):
-+                os.add_dll_directory(p)
+-        raise ImportError("Could not load %s." % libname)
++        raise ImportError(
++            "Could not load {}. Tried:\n{}".format(
++                libname,
++                "\n".join("  {}: {}".format(path, error) for path, error in errors.items()),
++            )
++        )
+
+     def getpaths(self, libname):
+         """Return a list of paths where the library might be found."""
+```
+
+#### Windows specific patches
+
+Search PATH for the dependencies of a DLL only when they are not found
+otherwise. Since Python 3.8, ctypes does not search PATH, and directories added
+with `os.add_dll_directory()` are searched in an unspecified order.
+
+```diff
+--- ctypesgen/libraryloader.py.orig
++++ ctypesgen/libraryloader.py
+@@ -366,6 +374,11 @@
+
+ # Windows
+
++# LoadLibraryExW() flag which searches for the dependencies of a DLL given by
++# absolute path in its directory, the system directories, the current
++# directory, and PATH, in this order.
++LOAD_WITH_ALTERED_SEARCH_PATH = 0x00000008
 +
-     class Lookup(LibraryLoader.Lookup):
+
+ class WindowsLibraryLoader(LibraryLoader):
+     """Library loader for Microsoft Windows"""
+@@ -376,8 +389,27 @@
          """Lookup class for Windows libraries..."""
 
+         def __init__(self, path):
+-            super(WindowsLibraryLoader.Lookup, self).__init__(path)
+-            self.access["stdcall"] = ctypes.windll.LoadLibrary(path)
++            # The default search of ctypes does not include PATH, where other
++            # software can have DLLs of the same names, so PATH is searched
++            # only when it fails.
++            winmode = None
++            try:
++                cdll = ctypes.CDLL(path, winmode=winmode)
++            except OSError as error:
++                if not os.path.isfile(path):
++                    raise
++                winmode = LOAD_WITH_ALTERED_SEARCH_PATH
++                path = os.path.abspath(path)
++                try:
++                    cdll = ctypes.CDLL(path, winmode=winmode)
++                except OSError as path_error:
++                    raise OSError(
++                        "{} (with dependencies from PATH: {})".format(error, path_error)
++                    ) from path_error
++            self.access = {
++                "cdecl": cdll,
++                "stdcall": ctypes.WinDLL(path, winmode=winmode),
++            }
+
+
+ # Platform switching
 ```
 
 Invoke preprocessor via `sh.exe`, workaround to get the -I switches to be recognized.
