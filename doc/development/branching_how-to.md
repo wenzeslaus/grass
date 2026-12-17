@@ -101,14 +101,14 @@ ln -s /var/www/code_and_data/${VER} .
 
 ### Making Changes in General
 
-If you make changes, commit them:
+If you make changes, commit them, push them to your fork, and create a PR:
 
 ```bash
 git commit -m "version: ..."
-git push
+git push origin HEAD:branch-name
 ```
 
-(You can directly push to release branches.)
+(Release branches accept changes only through PRs, like the main branch.)
 
 ### Create in Command Line
 
