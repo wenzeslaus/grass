@@ -4,7 +4,9 @@
 set -e
 
 # compile
-./configure \
+# The empty LEXLIB skips the check for the lex library, which GRASS does not need.
+# On mybinder.org, commands of the check are killed, so configure would not find lex.
+LEXLIB="" ./configure \
     --with-bzlib \
     --with-cairo \
     --with-cxx \
