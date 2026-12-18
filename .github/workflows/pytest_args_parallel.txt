@@ -1,2 +1,0 @@
---numprocesses=auto
--m not needs_solo_run

@@ -1,4 +1,0 @@
-folium
-ipyleaflet
-jupyter
-PyVirtualDisplay
