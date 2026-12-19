@@ -32,7 +32,7 @@ jobs:
     name: Package and create release draft
     runs-on: ubuntu-slim
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checks-out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,9 +69,6 @@ jobs:
         id: notes
         # Skipped in pull requests from other repositories, where the workflow
         # token is read-only and is not expected to be enough for the notes.
-        if: >-
-          github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository
         # When this step fails, the release draft is created with the notes
         # which gh release create lets GitHub generate.
         continue-on-error: true
