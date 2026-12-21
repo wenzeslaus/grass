@@ -15,14 +15,23 @@
   change to the release until the change to the next version (e.g., CI limited
   to selected developers).
 
-A major or minor release (x.Y.0, e.g., 8.6.0) is tagged on the main branch.
-Immediately after the tag is pushed, the release branch (e.g.,
-`releasebranch_8_6`) is created from the tag and main gets the next version
-(e.g., 8.7.0dev), see `doc/development/branching_how-to.md`.
-Micro releases (x.y.Z) are tagged on the release branch.
+A feature release, i.e., a major or minor release (x.Y.0, e.g., 8.6.0), is
+tagged on the main branch. Immediately after the tag is pushed, the release
+branch (e.g., `releasebranch_8_6`) is created from the tag and main gets the
+next version (e.g., 8.7.0dev), see `doc/development/branching_how-to.md`.
+Patch releases, i.e., micro releases (x.y.Z), are tagged on the release branch.
 
 _Note: Some later steps in this text are to be done by the development coordinator
 (currently Markus Neteler and Martin Landa) due to needed logins._
+
+## Announce the soft freeze
+
+For a feature release, announce a soft freeze of main and the planned date of
+the release in the
+[GRASS developer community on Discourse](https://discourse.osgeo.org/c/grass/developer/61).
+From the announcement until main gets the next version after the release, only
+non-invasive changes, such as bug fixes, are merged to main. Around the tag,
+merges stop completely (see the assumptions above).
 
 ## Prepare the local repo
 
@@ -38,7 +47,7 @@ echo "$BRANCH"
 
 The commands below use the variable, so set it again if you continue
 in a new terminal. To release from an older branch, set it by hand instead
-(e.g., `BRANCH=releasebranch_8_4`). For a major or minor release, use
+(e.g., `BRANCH=releasebranch_8_4`). For a feature release, use
 `BRANCH=main`.
 
 Switch to the branch:
@@ -211,7 +220,7 @@ so that you can continue in the release process.
 
 ### Create release branch and update main
 
-For a major or minor release, immediately create the release branch from the
+For a feature release, immediately create the release branch from the
 tag and increase the version on main, as described in
 `doc/development/branching_how-to.md`. The addon and server steps below use
 the branch and the new version on main.
@@ -232,9 +241,9 @@ each case, so check it before generating the notes:
 echo "$PREVIOUS"
 ```
 
-#### Major and minor releases or their first RC
+#### Feature releases or their first RC
 
-For a major (X.y.z) or minor (x.Y.z) release or its first RC, the GitHub API gives
+For a feature release (x.Y.0) or its first RC, the GitHub API gives
 good results because it contains contributor handles
 and can identify new contributors, so use the _api_ backend. The notes are
 relative to the first release of the previous series (e.g., 8.5.0 for 8.6.0),
@@ -250,9 +259,9 @@ Note that new contributors are the unknown authors, so update the authors,
 but also manually create a new contributors section from the original
 output of the script.
 
-#### Micro releases
+#### Patch releases
 
-For micro releases (x.y.Z), GitHub API does not give good results because it uses
+For patch releases (x.y.Z), GitHub API does not give good results because it uses
 PRs while the backports are usually direct commits without PRs (cherry-picks).
 The _git log_ command operates on commits, so use the _log_ backend. The notes
 are relative to the previous final release on the branch (e.g., 8.4.1 for 8.4.2):
@@ -286,7 +295,7 @@ small sections into a related one, e.g., _Windows_ and _macOS_ into packaging.
 
 Fill in or delete these sections prepared by the script:
 
-- _Highlights_: The most important new features, or critical fixes for micro
+- _Highlights_: The most important new features, or critical fixes for patch
   releases. Merge related items and keep related topics next to each
   other. Include new or raised requirements on dependencies only when they bring
   an important feature or break something.
@@ -342,7 +351,7 @@ or major (X.y.y) version. E.g., for micro version, use:
 Use _major_ and _minor_ operations for the other version updates.
 Use `--help` for details about the options.
 
-After a major or minor release, update the new release branch to the next micro
+After a feature release, update the new release branch to the next micro
 version (e.g., 8.6.1dev). Main already has the next minor or major version,
 see `doc/development/branching_how-to.md`.
 
@@ -561,7 +570,7 @@ if there are any which show well specific features added or updated in the relea
 
 ### Cron jobs
 
-For major and minor releases, switch the
+For feature releases, switch the
 [cronjobs](https://github.com/OSGeo/grass-addons/tree/grass8/utils/cronjobs_osgeo_lxd/)
 on grass.osgeo.org: the stable jobs to the new release branch and the preview
 jobs to the next version. Prepare the change as a PR in the addons repo before
@@ -619,7 +628,7 @@ For all releases:
 
 - Add link to GitHub release page to <https://trac.osgeo.org/grass/wiki/Release>
 
-For major and minor releases:
+For feature releases:
 
 - Add trac Wiki Macro definitions for manual pages G8X:modulename
   - Edit: <https://trac.osgeo.org/grass/wiki/InterMapTxt>
