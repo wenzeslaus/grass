@@ -15,7 +15,6 @@ build_program_in_subdir(
 )
 add_dependencies(g.mkfontcap fonts)
 
-# TODO(FHS): rewire ${OUTDIR} path to ${PREFIX} in installed version of fontcap
 set(fontcap_file ${OUTDIR}/${GRASS_INSTALL_ETCDIR}/fontcap)
 
 add_custom_command(
@@ -28,7 +27,24 @@ add_custom_command(
 
 add_custom_target(generate_fontcap ALL DEPENDS ${fontcap_file})
 
-install(FILES ${fontcap_file} DESTINATION ${GRASS_INSTALL_ETCDIR})
+# The fontcap file lists the stroke fonts in the build tree, with native
+# directory separators. Install a copy which lists them in the fonts directory
+# of the installation instead. The copy is made at install time so that it
+# uses the prefix given to cmake --install, which may be relative to the
+# current directory.
+set(installed_fontcap_file ${CMAKE_CURRENT_BINARY_DIR}/fontcap)
+install(
+    CODE
+        "file(TO_NATIVE_PATH [[${RUNTIME_GRASS_FONTSDIR}]] build_fontsdir)
+        get_filename_component(fontsdir
+            \"\${CMAKE_INSTALL_PREFIX}/${GRASS_INSTALL_FONTSDIR}\" ABSOLUTE)
+        file(TO_NATIVE_PATH \"\${fontsdir}\" fontsdir)
+        file(READ [[${fontcap_file}]] fontcap)
+        string(REPLACE
+            \"\${build_fontsdir}\" \"\${fontsdir}\" fontcap \"\${fontcap}\")
+        file(WRITE [[${installed_fontcap_file}]] \"\${fontcap}\")"
+)
+install(FILES ${installed_fontcap_file} DESTINATION ${GRASS_INSTALL_ETCDIR})
 
 build_program_in_subdir(g.parser DEPENDS grass_gis)
 build_program_in_subdir(g.pnmcomp DEPENDS grass_gis)
