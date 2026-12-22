@@ -81,7 +81,7 @@ characters.
 ## AUTHORS
 
 Micharl Shapiro, CERL: Original author  
-[Brad Douglas](MAILTO:rez@touchofmadness.com): GRASS 6 Port  
+[Brad Douglas](mailto:rez@touchofmadness.com): GRASS 6 Port  
 M. Hamish Bowman: command line enhancements  
 Markus Neteler: category copy from other map  
 Maris Nartiss: semantic label management

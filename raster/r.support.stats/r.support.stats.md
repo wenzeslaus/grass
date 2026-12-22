@@ -14,4 +14,4 @@ None
 ## AUTHORS
 
 Micharl Shapiro, CERL: Original author  
-[Brad Douglas](MAILTO:rez@touchofmadness.com): GRASS 6 Port  
+[Brad Douglas](mailto:rez@touchofmadness.com): GRASS 6 Port  

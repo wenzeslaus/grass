@@ -352,5 +352,5 @@ Thomas Huld, JRC, Italy
 © 2007, Jaroslav Hofierka, Marcel Suri. This program is free software
 under the GNU General Public License (\>=v2)
 
-[hofierka@geomodel.sk](MAILTO:hofierka@geomodel.sk)
-[suri@geomodel.sk](MAILTO:suri@geomodel.sk)
+[hofierka@geomodel.sk](mailto:hofierka@geomodel.sk)
+[suri@geomodel.sk](mailto:suri@geomodel.sk)

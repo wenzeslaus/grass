@@ -15,7 +15,7 @@ which includes the following options:
 
 ## EXAMPLES
 
-== "Command line"
+=== "Command line"
 
     ```sh
     v.colors map=bridges color=plasma column="YEAR_BUILT"
