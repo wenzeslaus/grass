@@ -631,12 +631,10 @@ For major and minor releases:
   - [GRASS developer community on Discourse](https://discourse.osgeo.org/c/grass/developer/61)
   - [GRASS user community on Discourse](https://discourse.osgeo.org/c/grass/grass-user/70)
 
-If final release, announce it with a shortened version of the website
-news item. Do not use relative links. Adapt the text to the audience,
-more technical for the mailing list and Mastodon, and more general for
-LinkedIn. Other places, such as NumFOCUS or the press contacts in the
-outdated list in the GRASS wiki, are beyond the capacity of the release
-and left to individuals to follow up on.
+A final release is announced with a shortened version of the website
+news item, adapted to the audience, more technical for the mailing list
+and Mastodon, and more general for LinkedIn. Use full links, because the
+source of the news item has links relative to the website.
 
 - [grass-announce](https://lists.osgeo.org/mailman/listinfo/grass-announce)
   mailing list at <grass-announce@lists.osgeo.org> (ask the OSGeo SAC to
