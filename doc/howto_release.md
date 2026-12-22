@@ -631,18 +631,25 @@ For major and minor releases:
   - [GRASS developer community on Discourse](https://discourse.osgeo.org/c/grass/developer/61)
   - [GRASS user community on Discourse](https://discourse.osgeo.org/c/grass/grass-user/70)
 
-If final release, send out an announcement (press release)
-which is a shortened version of release description and website news item.
-Note: Do not use relative links.
+If final release, announce it with a shortened version of the website
+news item. Do not use relative links. Adapt the text to the audience,
+more technical for the mailing list and Mastodon, and more general for
+LinkedIn.
 
-- Our main mailing list and forums:
-  - <https://lists.osgeo.org/mailman/listinfo/grass-announce> | <grass-announce@lists.osgeo.org>
-    (ask a development coordinator to be added)
-  - [GRASS developer community on Discourse](https://discourse.osgeo.org/c/grass/developer/61)
-  - [GRASS user community on Discourse](https://discourse.osgeo.org/c/grass/grass-user/70)
-- OSGeo.org: <news_item@osgeo.org>, <info@osgeo.org>
-  (send an email, then it will be approved)
+- [grass-announce](https://lists.osgeo.org/mailman/listinfo/grass-announce)
+  mailing list at <grass-announce@lists.osgeo.org> (ask a development
+  coordinator to be added)
+- [GRASS user community on Discourse](https://discourse.osgeo.org/c/grass/grass-user/70),
+  with the tags _grass_ and _release_. Post only there so that questions
+  about the release stay in one thread.
+- OSGeo news by email to <news_item@osgeo.org>. The news editors publish
+  it on the OSGeo website and forward it to the OSGeo announce mailing
+  list, which Discourse mirrors in its
+  [Announce](https://discourse.osgeo.org/c/announce/60) category.
+- Social media on [LinkedIn](https://www.linkedin.com/company/grass-gis/),
+  [Mastodon](https://fosstodon.org/@grassgis), and
+  [X](https://twitter.com/grassgis)
 
-Via web and social media:
-
-- See: <https://grass.osgeo.org/wiki/Contact_Databases>
+For other places, see
+[Contact Databases](https://grasswiki.osgeo.org/wiki/Contact_Databases)
+in the GRASS wiki.
