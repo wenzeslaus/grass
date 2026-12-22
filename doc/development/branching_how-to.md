@@ -2,7 +2,7 @@
 
 ## Assumptions
 
-The release branch is created from the tag of a major or minor release
+The release branch is created from the tag of a feature release
 (e.g., 8.5.0 for `releasebranch_8_5`) right after the tag is pushed, so see
 the assumptions in the `howto_release.md` document.
 
