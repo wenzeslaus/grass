@@ -494,9 +494,7 @@ void G__md_print_python_short_version(FILE *file, const char *indent,
     print_python_example(file, python_function, output_format_default, indent,
                          tools_api);
     if (tools_api) {
-        fprintf(file,
-                "\n%sThis grass.tools API is experimental in version 8.5 "
-                "and expected to be stable in version 8.6.\n",
+        fprintf(file, "\n%s*The grass.tools API was added in version 8.5.*\n",
                 indent);
     }
 }
