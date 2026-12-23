@@ -5,6 +5,7 @@
 """Tests of --md-description CLI"""
 
 import ast
+import keyword
 import shlex
 
 import pytest
@@ -149,3 +150,52 @@ def test_examples_with_default_values(tools, tmp_path):
     ]
     for example in python_examples:
         assert get_python_parameters(example) == parameters
+
+
+def test_python_keyword_has_underscore(tools):
+    """Check option named as a Python keyword in each place of each interface"""
+    text = tools.call_cmd(["v.distance", "--md-description"]).text
+    usage, parameters = text.split("\n## Parameters\n")
+    # The part before the first tab is empty or common to all interfaces.
+    cli_usage, *python_usages = usage.split("\n=== ")[1:]
+    cli_parameters, *python_parameters = parameters.split("\n=== ")[1:]
+    assert "**from**=" in cli_usage
+    assert " from=name " in cli_usage
+    assert "**from**=" in cli_parameters
+    assert "**from_**" not in cli_usage + cli_parameters
+    for part in python_usages:
+        assert "**from_**," in part
+        assert 'from_="name"' in part
+        assert "**from**" not in part
+    for part in python_parameters:
+        assert "**from_** : " in part
+        assert "**from**" not in part
+
+
+@pytest.mark.parametrize(
+    ("tool", "parameter"),
+    [
+        ("v.distance", "from_"),
+        ("r.smooth.edgepreserve", "lambda_"),
+        ("r3.gwflow", "yield_"),
+    ],
+)
+def test_python_examples_with_keyword_parse(tools, tool, parameter):
+    """Check that Python can parse examples with an option named as a keyword"""
+    text = tools.call_cmd([tool, "--md-description"]).text
+    for example in get_examples(text)[1:]:
+        assert parameter in get_python_parameters(example)
+
+
+def test_python_examples_with_all_keywords(tools, tmp_path):
+    """Check that the parser knows all keywords of the current Python version"""
+    names = [name for name in keyword.kwlist if name.islower()]
+    script = tmp_path / "test.keywords.py"
+    options = "".join(
+        f"# %option\n# % key: {name}\n# % type: string\n# % required: yes\n# %end\n"
+        for name in names
+    )
+    script.write_text(f"# %module\n# % description: Test tool\n# %end\n{options}")
+    text = tools.call_cmd(["g.parser", str(script), "--md-description"]).text
+    for example in get_examples(text)[1:]:
+        assert list(get_python_parameters(example)) == [f"{name}_" for name in names]

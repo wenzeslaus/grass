@@ -17,6 +17,7 @@
 
 #include "parser_local_proto.h"
 
+static void print_python_key(FILE *file, const char *key);
 static void print_python_short_flag(FILE *file, const char *key,
                                     const char *label, const char *description,
                                     const char *indent);
@@ -30,6 +31,36 @@ static void print_python_example(FILE *file, const char *python_function,
                                  const char *indent, bool tools_api);
 static void print_python_tuple(FILE *file, const char *type, int num_items);
 static void print_python_number(FILE *file, const char *number, int num_items);
+
+/**
+ * \brief Print name of an option as a name of a Python parameter
+ *
+ * A Python keyword cannot be a parameter name, so an underscore is added to it.
+ * Both grass.script and grass.tools remove the underscore.
+ *
+ * \param file File to print to
+ * \param key Name of the option
+ */
+void print_python_key(FILE *file, const char *key)
+{
+    // The lowercase words from keyword.kwlist of Python 3.12. The words from
+    // keyword.softkwlist are not here because they can be parameter names.
+    static const char *const keywords[] = {
+        "and",    "as",       "assert", "async",  "await",    "break",
+        "class",  "continue", "def",    "del",    "elif",     "else",
+        "except", "finally",  "for",    "from",   "global",   "if",
+        "import", "in",       "is",     "lambda", "nonlocal", "not",
+        "or",     "pass",     "raise",  "return", "try",      "while",
+        "with",   "yield"};
+
+    fprintf(file, "%s", key);
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
+        if (strcmp(key, keywords[i]) == 0) {
+            fprintf(file, "_");
+            return;
+        }
+    }
+}
 
 void print_python_short_flag(FILE *file, const char *key, const char *label,
                              const char *description, const char *indent)
@@ -150,7 +181,9 @@ void print_python_option(FILE *file, const struct Option *opt,
         }
     }
 
-    fprintf(file, "%s**%s** : ", indent, opt->key);
+    fprintf(file, "%s**", indent);
+    print_python_key(file, opt->key);
+    fprintf(file, "** : ");
     int tuple_items = G__option_num_tuple_items(opt);
     if (opt->multiple) {
         if (tuple_items) {
@@ -342,7 +375,8 @@ void print_python_example(FILE *file, const char *python_function,
                 if (first_parameter_printed) {
                     fprintf(file, ", ");
                 }
-                fprintf(file, "%s=", opt->key);
+                print_python_key(file, opt->key);
+                fprintf(file, "=");
 
                 int tuple_items = G__option_num_tuple_items(opt);
                 char *value = NULL;
@@ -477,11 +511,11 @@ void G__md_print_python_short_version(FILE *file, const char *indent,
             if (first_parameter_printed) {
                 fprintf(file, "%s    ", indent);
             }
+            fprintf(file, "**");
+            print_python_key(file, opt->key);
+            fprintf(file, "**");
             if (!opt->required && !opt->answer) {
-                fprintf(file, "**%s**=*None*", opt->key);
-            }
-            else {
-                fprintf(file, "**%s**", opt->key);
+                fprintf(file, "=*None*");
             }
             if (opt->answer) {
                 fprintf(file, "=");
