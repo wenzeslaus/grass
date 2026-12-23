@@ -62,6 +62,7 @@ SUBDIRS = \
 	v.out.ascii \
 	v.out.dxf \
 	v.out.lidar \
+	v.out.pdal \
 	v.out.postgis \
 	v.out.pov \
 	v.out.svg \

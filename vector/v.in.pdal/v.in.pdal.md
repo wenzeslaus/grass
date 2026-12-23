@@ -42,7 +42,8 @@ v.in.pdal input=points.las output=points -c -r
 ## SEE ALSO
 
 *[r.in.pdal](r.in.pdal.md), [g.region](g.region.md),
-[v.vect.stats](v.vect.stats.md), [v.in.ogr](v.in.ogr.md)*
+[v.vect.stats](v.vect.stats.md), [v.in.ogr](v.in.ogr.md),
+[v.out.pdal](v.out.pdal.md)*
 
 ## AUTHOR
 

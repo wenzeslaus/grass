@@ -1048,6 +1048,23 @@ build_program_in_subdir(
     PRIMARY_DEPENDS LIBLAS
 )
 
+if(WITH_PDAL)
+    file(GLOB v_out_pdal_SOURCES CONFIGURE_DEPENDS "v.out.pdal/*.cpp")
+    build_program_in_subdir(
+        v.out.pdal
+        SOURCES "${v_out_pdal_SOURCES}"
+        DEPENDS
+            grass_dbmibase
+            grass_dbmiclient
+            grass_gis
+            grass_gproj
+            grass_raster
+            grass_vector
+        PRIMARY_DEPENDS ${PDAL}
+    )
+    list(APPEND vector_modules_list v.out.pdal)
+endif()
+
 build_program_in_subdir(
     v.out.postgis
     DEPENDS

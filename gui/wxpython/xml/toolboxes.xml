@@ -505,6 +505,9 @@
       <module-item name="v.out.lidar">
         <label>Export to LiDAR format</label>
       </module-item>
+      <module-item name="v.out.pdal">
+        <label>Point cloud (LAS, LAZ, COPC) export</label>
+      </module-item>
     </items>
   </toolbox>
   <toolbox name="Export3DRasterMaps">
