@@ -20,6 +20,8 @@ static void print_cli_flag(FILE *file, const char *key, const char *label,
                            const char *description, const char *indent);
 static void print_cli_option(FILE *file, const struct Option *opt,
                              const char *indent);
+static void print_cli_value(FILE *file, const char *value);
+static void print_cli_number(FILE *file, const char *number, int num_items);
 static void print_cli_example(FILE *file, const char *indent);
 
 void print_cli_flag(FILE *file, const char *key, const char *label,
@@ -154,6 +156,48 @@ void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
     }
 }
 
+/**
+ * \brief Print value of an option quoted for a shell if needed
+ *
+ * \param file File to print to
+ * \param value Unquoted value
+ */
+void print_cli_value(FILE *file, const char *value)
+{
+    if (strpbrk(value, "$`\\\"!")) {
+        // Nothing is special in single quotes except the quote itself.
+        fputc('\'', file);
+        for (const char *c = value; *c; c++) {
+            if (*c == '\'')
+                fputs("'\\''", file);
+            else
+                fputc(*c, file);
+        }
+        fputc('\'', file);
+    }
+    else if (strpbrk(value, " \t\n'|&;<>()*?[]{}#~")) {
+        fprintf(file, "\"%s\"", value);
+    }
+    else {
+        fprintf(file, "%s", value);
+    }
+}
+
+/**
+ * \brief Print a number or, for a tuple option, the number for each item
+ *
+ * \param file File to print to
+ * \param number Number to print
+ * \param num_items Number of tuple items or zero if not a tuple
+ */
+void print_cli_number(FILE *file, const char *number, int num_items)
+{
+    fprintf(file, "%s", number);
+    for (int i = 1; i < num_items; i++) {
+        fprintf(file, ",%s", number);
+    }
+}
+
 void print_cli_example(FILE *file, const char *indent)
 {
     fprintf(file, "\n%sExample:\n", indent);
@@ -191,6 +235,7 @@ void print_cli_example(FILE *file, const char *indent)
                 fprintf(file, " ");
                 fprintf(file, "%s=", opt->key);
 
+                int tuple_items = G__option_num_tuple_items(opt);
                 char *value = NULL;
                 if (opt->answer) {
                     value = G_store(opt->answer);
@@ -214,17 +259,17 @@ void print_cli_example(FILE *file, const char *indent)
                 }
 
                 if (value) {
-                    fprintf(file, "%s", value);
+                    print_cli_value(file, value);
                 }
                 else {
                     if (opt->type == TYPE_INTEGER) {
-                        fprintf(file, "0");
+                        print_cli_number(file, "0", tuple_items);
                     }
                     else if (opt->type == TYPE_DOUBLE) {
-                        fprintf(file, "0.0");
+                        print_cli_number(file, "0.0", tuple_items);
                     }
                     else {
-                        fprintf(file, "%s", type);
+                        print_cli_value(file, type);
                     }
                 }
                 G_free(value);

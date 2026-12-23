@@ -17,6 +17,7 @@
 
 #include "parser_local_proto.h"
 
+static void print_python_key(FILE *file, const char *key);
 static void print_python_short_flag(FILE *file, const char *key,
                                     const char *label, const char *description,
                                     const char *indent);
@@ -29,6 +30,37 @@ static void print_python_example(FILE *file, const char *python_function,
                                  const char *output_format_default,
                                  const char *indent, bool tools_api);
 static void print_python_tuple(FILE *file, const char *type, int num_items);
+static void print_python_number(FILE *file, const char *number, int num_items);
+
+/**
+ * \brief Print name of an option as a name of a Python parameter
+ *
+ * A Python keyword cannot be a parameter name, so an underscore is added to it.
+ * Both grass.script and grass.tools remove the underscore.
+ *
+ * \param file File to print to
+ * \param key Name of the option
+ */
+void print_python_key(FILE *file, const char *key)
+{
+    // The lowercase words from keyword.kwlist of Python 3.12. The words from
+    // keyword.softkwlist are not here because they can be parameter names.
+    static const char *const keywords[] = {
+        "and",    "as",       "assert", "async",  "await",    "break",
+        "class",  "continue", "def",    "del",    "elif",     "else",
+        "except", "finally",  "for",    "from",   "global",   "if",
+        "import", "in",       "is",     "lambda", "nonlocal", "not",
+        "or",     "pass",     "raise",  "return", "try",      "while",
+        "with",   "yield"};
+
+    fprintf(file, "%s", key);
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
+        if (strcmp(key, keywords[i]) == 0) {
+            fprintf(file, "_");
+            return;
+        }
+    }
+}
 
 void print_python_short_flag(FILE *file, const char *key, const char *label,
                              const char *description, const char *indent)
@@ -87,6 +119,26 @@ void print_python_tuple(FILE *file, const char *type, int num_items)
     fprintf(file, "]");
 }
 
+/**
+ * \brief Print a number or, for a tuple option, a tuple repeating the number
+ *
+ * \param file File to print to
+ * \param number Number to print
+ * \param num_items Number of tuple items or zero if not a tuple
+ */
+void print_python_number(FILE *file, const char *number, int num_items)
+{
+    if (!num_items) {
+        fprintf(file, "%s", number);
+        return;
+    }
+    fprintf(file, "(%s", number);
+    for (int i = 1; i < num_items; i++) {
+        fprintf(file, ", %s", number);
+    }
+    fprintf(file, ")");
+}
+
 void print_python_option(FILE *file, const struct Option *opt,
                          const char *indent, bool tools_api)
 {
@@ -129,7 +181,9 @@ void print_python_option(FILE *file, const struct Option *opt,
         }
     }
 
-    fprintf(file, "%s**%s** : ", indent, opt->key);
+    fprintf(file, "%s**", indent);
+    print_python_key(file, opt->key);
+    fprintf(file, "** : ");
     int tuple_items = G__option_num_tuple_items(opt);
     if (opt->multiple) {
         if (tuple_items) {
@@ -279,11 +333,13 @@ void print_python_example(FILE *file, const char *python_function,
     if (tools_api) {
         char *tool_name = G_store(st->pgm_name);
         G_strchg(tool_name, '.', '_');
+        fprintf(file, "%sfrom grass.tools import Tools\n\n", indent);
         fprintf(file, "%stools = Tools()\n", indent);
         fprintf(file, "%stools.%s(", indent, tool_name);
         G_free(tool_name);
     }
     else {
+        fprintf(file, "%simport grass.script as gs\n\n", indent);
         fprintf(file, "%sgs.%s(\"%s\"", indent, python_function, st->pgm_name);
         first_parameter_printed = true;
     }
@@ -319,8 +375,10 @@ void print_python_example(FILE *file, const char *python_function,
                 if (first_parameter_printed) {
                     fprintf(file, ", ");
                 }
-                fprintf(file, "%s=", opt->key);
+                print_python_key(file, opt->key);
+                fprintf(file, "=");
 
+                int tuple_items = G__option_num_tuple_items(opt);
                 char *value = NULL;
                 if (opt->answer) {
                     value = G_store(opt->answer);
@@ -347,7 +405,9 @@ void print_python_example(FILE *file, const char *python_function,
                     fprintf(file, "\"%s\"", output_format_default);
                 }
                 else if (value) {
-                    if (opt->type == TYPE_INTEGER || opt->type == TYPE_DOUBLE) {
+                    // Several numbers are valid in Python only as a string.
+                    if (!strchr(value, ',') && (opt->type == TYPE_INTEGER ||
+                                                opt->type == TYPE_DOUBLE)) {
                         fprintf(file, "%s", value);
                     }
                     else {
@@ -356,10 +416,10 @@ void print_python_example(FILE *file, const char *python_function,
                 }
                 else {
                     if (opt->type == TYPE_INTEGER) {
-                        fprintf(file, "0");
+                        print_python_number(file, "0", tuple_items);
                     }
                     else if (opt->type == TYPE_DOUBLE) {
-                        fprintf(file, "0.0");
+                        print_python_number(file, "0.0", tuple_items);
                     }
                     else {
                         fprintf(file, "\"%s\"", type);
@@ -451,11 +511,11 @@ void G__md_print_python_short_version(FILE *file, const char *indent,
             if (first_parameter_printed) {
                 fprintf(file, "%s    ", indent);
             }
+            fprintf(file, "**");
+            print_python_key(file, opt->key);
+            fprintf(file, "**");
             if (!opt->required && !opt->answer) {
-                fprintf(file, "**%s**=*None*", opt->key);
-            }
-            else {
-                fprintf(file, "**%s**", opt->key);
+                fprintf(file, "=*None*");
             }
             if (opt->answer) {
                 fprintf(file, "=");
