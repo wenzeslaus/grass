@@ -2219,6 +2219,9 @@
       <module-item name="m.nviz.script">
         <label>3D visualization script</label>
       </module-item>
+      <module-item name="m.pdal.info">
+        <label>Point cloud metadata</label>
+      </module-item>
       <module-item name="m.proj">
         <label>Convert coordinates between projections</label>
       </module-item>

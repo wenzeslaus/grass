@@ -1,0 +1,241 @@
+<h2>DESCRIPTION</h2>
+
+<em>m.pdal.info</em> prints metadata of point cloud files. It reports the number
+of points, the extent including the vertical range, the coordinate
+reference system (CRS), and the dimensions (attributes of points) which
+are present. For LAS-based formats (LAS, LAZ, and COPC), it also reports
+selected fields of the file header.
+
+<p>
+The files can be in any format which can be read by the
+<a href="https://pdal.io/">PDAL</a> library and which PDAL recognizes from the file
+name. No data is imported and the current computational region is not
+changed.
+
+<p>
+One or more files are provided using the <b>input</b> option. Alternatively,
+the <b>file</b> option takes a text file with one file name per line, which
+is the same type of file <em><a href="r.in.pdal.html">r.in.pdal</a></em> uses.
+
+<p>
+The <b>format</b> option determines the output:
+
+<ul>
+<li><code>plain</code> is text for reading.</li>
+<li><code>shell</code> is a set of <code>key=value</code> pairs with a summary of all files.</li>
+<li><code>json</code> contains all the information for each file and the summary.</li>
+</ul>
+
+<h2>NOTES</h2>
+
+<h3>Header and scan</h3>
+
+The number of points and the extent are taken from the file header, so
+the time needed does not depend on the size of the file. All points are
+read only when the values are not in the header, which is the case for
+text files, or when the <b>-s</b> flag is used. The flag is useful when the
+header is not correct, for example, after the file was modified by
+software which did not update the header. All other values always come
+from the header.
+
+<p>
+The points are read in small parts, so memory use does not depend on
+the size of the file. Exceptions are formats which PDAL can read only as
+a whole file into memory.
+
+<h3>Extent and CRS</h3>
+
+For each file, the extent is reported in the CRS of the file and in the
+CRS of the current project. The latter is what is needed to set the
+computational region because <em><a href="r.in.pdal.html">r.in.pdal</a></em> and
+<em><a href="v.in.pdal.html">v.in.pdal</a></em> reproject the points to the CRS of the
+project. It is the extent of the reprojected original extent, so it is
+typically slightly larger than the extent of the reprojected points.
+
+<p>
+The extent of all files together is reported only in the CRS of the
+project because the files may differ in their CRS.
+
+<p>
+When the CRS of the file is missing or the project does not have any CRS,
+the coordinates cannot be reprojected. In that case, a warning is printed
+and the coordinates are used without a change, which corresponds to
+importing the file with the <b>-o</b> flag.
+
+<p>
+The CRS of the file is considered matching the CRS of the project under
+the same conditions as in <em><a href="r.in.pdal.html">r.in.pdal</a></em>. The vertical part
+of the CRS is not compared.
+
+<p>
+The extent is not available for files without any points and for files
+without X and Y dimensions. When the Z dimension is missing, zero is used
+for the vertical range. The extent of all files is not available when it
+is missing for any file which contains points.
+
+<h3>Shell output</h3>
+
+The keys are <code>files</code> (number of files), <code>points</code> (number of points in all
+files), and <code>n</code>, <code>s</code>, <code>e</code>, <code>w</code>, <code>t</code>, and <code>b</code> with the extent of all files
+in the CRS of the project. The names are the same as the names of
+<em><a href="g.region.html">g.region</a></em> options. All values are numbers.
+
+<p>
+When the extent is not available, <code>format=shell</code> ends with an error and
+prints no values, while the other formats report the extent as not
+available. In scripts, store the output in a variable before using <em>eval</em>
+as in the example below, so that the error can be detected, for example,
+with <code>set -e</code>. With <code>eval $(m.pdal.info ...)</code>, the shell ignores the error
+and variables from an earlier use keep their values.
+
+<h3>JSON output</h3>
+
+The JSON output is an object with these items:
+
+<ul>
+<li><code>points</code>: number of points in all files</li>
+<li><code>project_extent</code>: extent of all files in the CRS of the project</li>
+<li><code>files</code>: list of objects, one for each file</li>
+</ul>
+
+<p>
+The object for a file contains:
+
+<ul>
+<li><code>file</code>: file name as provided</li>
+<li><code>reader</code>: name of the PDAL reader</li>
+<li><code>points</code>: number of points</li>
+<li><code>scanned</code>: true if the tool read all points to get their number and
+extent, false if the values are as provided by PDAL for the file header</li>
+<li><code>crs</code>: null if the CRS is missing, otherwise an object with <code>name</code>,
+<code>horizontal_code</code> (code such as <code>EPSG:3358</code>, for a compound CRS, the
+code of its horizontal part), <code>wkt</code>, and <code>matches_project</code> (true or
+false)</li>
+<li><code>extent</code>: extent in the CRS of the file</li>
+<li><code>project_extent</code>: extent in the CRS of the project</li>
+<li><code>reprojected</code>: true if <code>project_extent</code> was obtained by reprojection</li>
+<li><code>dimensions</code>: list of names which can be used, for example, as
+<b>user_dimension</b> in <em><a href="r.in.pdal.html">r.in.pdal</a></em></li>
+<li><code>las</code>: null for formats not based on LAS, otherwise an object with
+<code>version</code>, <code>point_format</code>, <code>compressed</code>, <code>scale</code> and <code>offset</code> (objects
+with <code>x</code>, <code>y</code>, and <code>z</code>), <code>global_encoding</code>, <code>system_id</code>, <code>software_id</code>,
+<code>creation_year</code>, and <code>creation_day_of_year</code></li>
+</ul>
+
+<p>
+An extent is an object with <code>north</code>, <code>south</code>, <code>east</code>, <code>west</code>, <code>top</code>, and
+<code>bottom</code>. All items are always present and values which are not available
+are null.
+
+<h2>EXAMPLES</h2>
+
+<h3>Print metadata</h3>
+
+Print information about a file which has a different CRS than the current
+project:
+
+<div class="code"><pre>
+m.pdal.info input=points.las
+</pre></div>
+
+<div class="code"><pre>
+File: points.las
+PDAL reader: readers.las
+Points: 10
+CRS: NAD83(2011) / UTM zone 17N
+Horizontal CRS code: EPSG:6346
+CRS matches the project: no
+Extent:
+  North: 3958784.01
+  South: 3958772.11
+  East: 708740.42
+  West: 708728.46
+  Top: 109
+  Bottom: 100
+Extent in the CRS of the project:
+  North: 222012.100570346
+  South: 221999.961345155
+  East: 637512.123477166
+  West: 637499.92550565
+  Top: 109
+  Bottom: 100
+Dimensions: X, Y, Z, Intensity, ReturnNumber, NumberOfReturns, ...
+LAS version: 1.2
+LAS point format: 3
+Compressed: no
+...
+</pre></div>
+
+<h3>Set computational region to the extent of a file</h3>
+
+<p>
+Command line:
+
+<div class="code"><pre>
+info=$(m.pdal.info input=points.las format=shell)
+eval "$info"
+g.region n=$n s=$s e=$e w=$w res=1 -a
+r.in.pdal input=points.las output=elevation
+</pre></div>
+
+<p>
+Python (grass.tools):
+
+<div class="code"><pre>
+from grass.tools import Tools
+
+tools = Tools()
+info = tools.m_pdal_info(input="points.las", format="json")
+extent = info["project_extent"]
+tools.g_region(
+    n=extent["north"],
+    s=extent["south"],
+    e=extent["east"],
+    w=extent["west"],
+    res=1,
+    flags="a",
+)
+tools.r_in_pdal(input="points.las", output="elevation")
+</pre></div>
+
+<p>
+The output with <code>format=shell</code> used in the example is:
+
+<div class="code"><pre>
+files=1
+points=10
+n=222012.100570346
+s=221999.961345155
+e=637512.123477166
+w=637499.92550565
+t=109
+b=100
+</pre></div>
+
+<h3>Find files with a different CRS</h3>
+
+<div class="code"><pre>
+from pathlib import Path
+
+from grass.tools import Tools
+
+tools = Tools()
+info = tools.m_pdal_info(input=sorted(Path("tiles").glob("*.laz")), format="json")
+for item in info["files"]:
+    if not item["crs"]:
+        print(item["file"], "has no CRS")
+    elif not item["crs"]["matches_project"]:
+        print(item["file"], item["crs"]["name"])
+</pre></div>
+
+<h2>SEE ALSO</h2>
+
+<em><a href="g.region.html">g.region</a>, <a href="r.in.pdal.html">r.in.pdal</a>,
+<a href="v.in.pdal.html">v.in.pdal</a></em>
+
+<p>
+<a href="https://pdal.io/">PDAL - Point Data Abstraction Library</a>
+
+<h2>AUTHORS</h2>
+
+Vaclav Petras

@@ -5,6 +5,7 @@ SUBDIRS = \
 	m.measure \
 	m.nviz.image \
 	m.nviz.script \
+	m.pdal.info \
 	m.transform
 
 include $(MODULE_TOPDIR)/include/Make/Dir.make

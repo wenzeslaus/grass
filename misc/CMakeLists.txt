@@ -2,6 +2,15 @@ build_program_in_subdir(m.cogo DEPENDS grass_gis ${LIBM})
 
 build_program_in_subdir(m.measure DEPENDS grass_gis grass_parson)
 
+if(WITH_PDAL)
+    build_program_in_subdir(
+        m.pdal.info
+        SRC_REGEX "*.cpp"
+        DEPENDS grass_gis grass_gproj grass_parson
+        PRIMARY_DEPENDS ${PDAL}
+    )
+endif()
+
 build_program_in_subdir(
     m.transform
     DEPENDS ${LIBM} grass_gis grass_imagery grass_raster grass_vector

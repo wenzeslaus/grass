@@ -581,8 +581,8 @@ Development Team.
 
 ## SEE ALSO
 
-*[g.region](g.region.md), [r.in.xyz](r.in.xyz.md),
-[r.mapcalc](r.mapcalc.md), [r.univar](r.univar.md),
+*[g.region](g.region.md), [m.pdal.info](m.pdal.info.md),
+[r.in.xyz](r.in.xyz.md), [r.mapcalc](r.mapcalc.md), [r.univar](r.univar.md),
 [v.in.lidar](v.in.lidar.md), [r3.in.lidar](r3.in.lidar.md),
 [v.vect.stats](v.vect.stats.md)  
 [v.lidar.correction](v.lidar.correction.md),
