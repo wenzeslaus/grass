@@ -117,6 +117,11 @@ markdown_extensions:
       emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
   - pymdownx.arithmatex:
       generic: true
+      # Only dollar signs because \( and \[ are escaped brackets in Markdown.
+      inline_syntax:
+        - dollar
+      block_syntax:
+        - dollar
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
