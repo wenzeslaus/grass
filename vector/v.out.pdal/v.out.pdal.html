@@ -1,0 +1,165 @@
+<h2>DESCRIPTION</h2>
+
+<em>v.out.pdal</em> exports points from a 3D vector map to a point cloud file
+with the <a href="https://pdal.io/">PDAL</a> library. The format of the file is
+determined by the extension of the <b>output</b> file name:
+
+<ul>
+<li><code>.las</code> for LAS,</li>
+<li><code>.laz</code> for compressed LAS (LAZ),</li>
+<li><code>.copc.laz</code> for Cloud Optimized Point Cloud (COPC).</li>
+</ul>
+
+<p>
+By default, all points are exported with their coordinates only. Return
+information, class, and RGB color can be exported in addition, either from
+categories or from attributes.
+
+<p>
+The <b>return_layer</b>, <b>class_layer</b>, and <b>rgb_layer</b> options export
+values stored as categories. They read the categories the way
+<em><a href="v.in.pdal.html">v.in.pdal</a></em> writes them with its options of
+the same names.
+
+<p>
+The options with names ending with <b>_column</b> export values from the
+attribute table connected to the layer given by the <b>layer</b> option, which
+needs to be set to a specific layer. The <b>rgb_column</b> option takes colors in
+the <code>R:G:B</code> form, while <b>red_column</b>, <b>green_column</b>, and
+<b>blue_column</b> take individual numbers.
+
+<p>
+If the vector map has a color table (see
+<em><a href="v.colors.html">v.colors</a></em>) and the <b>layer</b> option is set
+to a specific layer, the colors of the categories in that layer are exported
+unless other colors are requested or the <b>-w</b> flag is used. Points with
+categories without a color are exported as black.
+
+<p>
+The <b>-r</b> flag limits the export to the 2D extent of the current
+computational region (see <em><a href="g.region.html">g.region</a></em>). The
+<b>cats</b> and <b>where</b> options limit the export by categories and
+attributes in the given <b>layer</b>. When <b>layer</b> is set to a specific
+layer, points without a category in that layer are not exported. When no points
+are selected, a file without points is created (for COPC, the export ends with
+an error).
+
+<h2>NOTES</h2>
+
+<h3>Coordinates</h3>
+
+The LAS format, including LAZ and COPC, stores coordinates as integers which are
+multiples of a scale. The scale is set by the <b>las_xyscale</b> and
+<b>las_zscale</b> options. For example, the scale 0.01 preserves two decimal
+places, while the scale 1 preserves none. For data in degrees, use a much finer
+scale than the default one, for example, 0.0000001. The coordinates are stored
+relative to an offset, which is the first exported point rounded down to whole
+map units. Points too far from it for the given scale, i.e., more than about 2
+billion times the scale, cause an error.
+
+<p>
+The coordinate reference system (CRS) of the current project is written to the
+file. Files exported from a project without a CRS (XY project) do not have any.
+
+<h3>Attributes</h3>
+
+The files use LAS version 1.4 with point format 7 when colors are exported and
+point format 6 otherwise. This allows for classes from 0 to 255 and for up to
+15 returns. Every exported point needs to have all the requested values, the
+values need to be in the valid range, and the return number cannot be greater
+than the number of returns. Otherwise, the export ends with an error and the
+incomplete output file is removed.
+
+<p>
+Categories in <b>return_layer</b> distinguish only first, mid, and last returns.
+They are exported as return 1 of 1, 2 of 3, and 3 of 3, respectively. Use
+<b>return_column</b> together with <b>n_returns_column</b> to export actual
+numbers. When no return information is requested, each point is exported as
+return 1 of 1.
+
+<p>
+Color values are exported as they are. The LAS specification expects colors
+in the range from 0 to 65535, but colors in GRASS are in the range from 0 to 255
+and many files use that range, too.
+
+<h3>COPC</h3>
+
+COPC files can be created only with PDAL version 2.4 or newer.
+
+<h3>Memory</h3>
+
+Points are exported to LAS and LAZ one after another, so the size of the vector
+map is not limited by the available memory. However, attribute columns are
+loaded to memory. For COPC, PDAL needs to have all points in memory.
+
+<h3>Differences from v.out.lidar</h3>
+
+<em>v.out.pdal</em> does not need the libLAS library, which <em>v.out.lidar</em>
+uses. The names of the options are the same except for <b>id_layer</b>, which has
+no effect in <em>v.out.lidar</em> and does not exist here. Furthermore,
+<em>v.out.pdal</em>:
+
+<ul>
+<li>requires a 3D vector map,</li>
+<li>applies <b>where</b> even when no columns are exported,</li>
+<li>requires <b>layer</b> to be set to a specific layer when <b>cats</b> is
+used,</li>
+<li>requires <b>return_column</b> and <b>n_returns_column</b> to be used
+together, and the same for <b>red_column</b>, <b>green_column</b>, and
+<b>blue_column</b>,</li>
+<li>does not allow for more than one source of the same information,</li>
+<li>ends with an error when a point does not have a category in
+<b>return_layer</b>, <b>class_layer</b>, or <b>rgb_layer</b> instead of leaving
+out the point.</li>
+</ul>
+
+<h2>EXAMPLES</h2>
+
+Export a digital elevation model as points in the compressed LAS format:
+
+<div class="code"><pre>
+g.region raster=elevation res=100
+r.to.vect input=elevation output=elevation_points type=point -z
+v.out.pdal input=elevation_points output=elevation_points.laz
+</pre></div>
+
+<p>
+Import first returns with their classes and export only the ground points to
+a new file:
+
+<div class="code"><pre>
+v.in.pdal input=points.laz output=points return_filter=first \
+    id_layer=1 class_layer=2
+v.out.pdal input=points layer=2 cats=2 class_layer=2 output=ground.laz
+</pre></div>
+
+<p>
+Export points with class and color from an attribute table, keeping millimeters:
+
+<div class="code"><pre>
+v.out.pdal input=points layer=1 class_column=class rgb_column=GRASSRGB \
+    output=points.copc.laz las_xyscale=0.001 las_zscale=0.001
+</pre></div>
+
+<h2>REFERENCES</h2>
+
+<ul>
+<li><a href="https://github.com/ASPRSorg/LAS">ASPRS LAS format</a></li>
+<li><a href="https://copc.io/">COPC specification</a></li>
+<li><a href="https://pdal.io/">PDAL library</a></li>
+</ul>
+
+<h2>SEE ALSO</h2>
+
+<em>
+<a href="r.in.pdal.html">r.in.pdal</a>,
+<a href="v.in.pdal.html">v.in.pdal</a>,
+<a href="v.out.ascii.html">v.out.ascii</a>,
+<a href="v.out.lidar.html">v.out.lidar</a>,
+<a href="v.out.ogr.html">v.out.ogr</a>,
+<a href="v.to.3d.html">v.to.3d</a>
+</em>
+
+<h2>AUTHORS</h2>
+
+Vaclav Petras
