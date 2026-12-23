@@ -11,6 +11,8 @@ import grass.script as gs
 import grass.script.array as garray
 from grass.tools import Tools
 
+pytestmark = pytest.mark.detailed
+
 ROWS = 20
 COLS = 30
 MANNINGS_N = 0.05

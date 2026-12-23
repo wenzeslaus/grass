@@ -539,6 +539,7 @@ addopts = """
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "needs_solo_run: marks tests that must be run without any other tests running in parallel",
+    "detailed: marks tests the CI runs only nightly and for pull requests changing their directory",
 ]
 minversion = "8.2"
 python_files = """

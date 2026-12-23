@@ -8,6 +8,8 @@ import pytest
 import grass.script as gs
 from grass.tools import Tools
 
+pytestmark = pytest.mark.detailed
+
 SIZE = 21
 # Walkers start in the middle of a bowl, far enough from the edges that
 # diffusion does not take any of them out of the region. The total of the

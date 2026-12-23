@@ -25,6 +25,8 @@ import grass.script.array as garray
 from grass.exceptions import CalledModuleError
 from grass.tools import Tools
 
+pytestmark = pytest.mark.detailed
+
 # Larger than any depth the simulation reaches, so the diffusion does not
 # depend on the depth.
 NO_DEPTH_FEEDBACK = {"hmax": 1e6}

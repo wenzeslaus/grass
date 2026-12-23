@@ -19,6 +19,8 @@ import pytest
 import grass.script as gs
 from grass.tools import Tools
 
+pytestmark = pytest.mark.detailed
+
 # Fixed seed and single thread make results fully deterministic.
 SEED = 42
 NPROCS = 1
