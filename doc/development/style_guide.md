@@ -295,6 +295,8 @@ More notes on markup:
   approximately 70-80 chars.
 - A line break in the resulting HTML is created by adding two spaces at the end
   of a line. Use this sparingly and only when necessary.
+- Math is written in TeX between dollar signs, `$x_i$` within text and
+  `$$y = \sum x_i$$` as a paragraph of its own for a displayed formula.
 
 Examples should be coded like this:
 
