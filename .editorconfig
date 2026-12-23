@@ -99,7 +99,7 @@ indent_style = space
 # indent_size = 2
 
 # Exclude some files from rules
-[*.{ascii,asc,ref,po,ps,svg}]
+[*.{ascii,asc,las,ref,po,ps,svg}]
 trim_trailing_whitespace = unset
 end_of_line = unset
 charset = unset
