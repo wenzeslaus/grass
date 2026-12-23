@@ -97,7 +97,7 @@ int main(int argc, char *argv[])
     block_z = block_z < 3 ? 3 : block_z;
     block_x = block_x > region.cols ? region.cols : block_x;
     block_y = block_y > region.rows ? region.rows : block_y;
-    block_z = block_y > region.depths ? region.depths : block_z;
+    block_z = block_z > region.depths ? region.depths : block_z;
 
     step[0] = region.ew_res;
     step[1] = region.ns_res;
