@@ -27,6 +27,7 @@
 #endif
 #include <pdal/Options.hpp>
 #include <pdal/PointTable.hpp>
+#include <pdal/SpatialReference.hpp>
 #include <pdal/StageFactory.hpp>
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -61,11 +62,12 @@ static std::string writer_from_filename(const std::string &filename)
                    [](unsigned char c) { return std::tolower(c); });
     if (ends_with(lower, ".copc.laz"))
         return "writers.copc";
-    if (ends_with(lower, ".las") || ends_with(lower, ".laz"))
-        return "writers.las";
-    G_fatal_error(_("Unable to determine output format of <%s>. "
-                    "Supported file extensions are .las, .laz, and .copc.laz."),
-                  filename.c_str());
+    if (!ends_with(lower, ".las") && !ends_with(lower, ".laz"))
+        G_fatal_error(
+            _("Unable to determine output format of <%s>. "
+              "Supported file extensions are .las, .laz, and .copc.laz."),
+            filename.c_str());
+    return "writers.las";
 }
 
 /* Get CRS of the current project as WKT, empty for XY projects */
@@ -407,6 +409,8 @@ int main(int argc, char *argv[])
 
     GrassVectorReader reader(&map, settings);
 
+    if (!reader.error().empty())
+        G_fatal_error("%s", reader.error().c_str());
     if (!reader.has_point()) {
         /* The COPC writer in PDAL does not create a file without points. */
         if (writer_name == "writers.copc")
@@ -440,6 +444,10 @@ int main(int argc, char *argv[])
     G_add_error_handler(remove_output, output_opt->answer);
 
     try {
+        /* The LAS writer would leave its file open if this failed there. */
+        if (!wkt.empty())
+            pdal::SpatialReference(wkt).getWKT1();
+
         writer->setOptions(options);
         writer->setInput(reader);
         if (writer->pipelineStreamable()) {
@@ -456,9 +464,12 @@ int main(int argc, char *argv[])
         }
     }
     catch (const std::exception &err) {
-        G_fatal_error(_("PDAL error while writing <%s>: %s"),
-                      output_opt->answer, err.what());
+        if (reader.error().empty())
+            G_fatal_error(_("PDAL error while writing <%s>: %s"),
+                          output_opt->answer, err.what());
     }
+    if (!reader.error().empty())
+        G_fatal_error("%s", reader.error().c_str());
 
     Vect_close(&map);
 

@@ -75,6 +75,8 @@ public:
 
     std::string getName() const override { return "readers.grassvector"; }
 
+    /* Message of an error which ended the reading, empty without an error */
+    const std::string &error() const { return error_; }
     bool has_point() const { return has_point_; }
     double offset_x() const { return offset_x_; }
     double offset_y() const { return offset_y_; }
@@ -88,6 +90,7 @@ private:
                              pdal::point_count_t count) override;
     bool processOne(pdal::PointRef &point) override;
 
+    void set_error(const std::string &message);
     void read_next_point();
     void check_coordinates() const;
     int get_layer_category(int layer) const;
@@ -98,6 +101,7 @@ private:
     ExportSettings settings_;
     struct line_pnts *line_;
     struct line_cats *cats_;
+    std::string error_;
     bool has_point_;
     double x_, y_, z_;
     double offset_x_, offset_y_, offset_z_;

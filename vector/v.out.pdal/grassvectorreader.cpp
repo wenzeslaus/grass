@@ -13,7 +13,9 @@
  *****************************************************************************/
 
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
+#include <stdexcept>
 
 extern "C" {
 #include <grass/glocale.h>
@@ -26,6 +28,29 @@ using pdal::Dimension::Id;
 
 /* Categories which v.in.pdal and v.in.lidar use for return information */
 enum ReturnCategory { RETURN_FIRST = 1, RETURN_MID = 2, RETURN_LAST = 3 };
+
+[[noreturn]] static void fail(const char *format, ...)
+    __attribute__((format(printf, 1, 2)));
+
+/* Throw an exception with a formatted message
+ *
+ * Used instead of a fatal error, which would exit while PDAL has the output
+ * file open.
+ */
+static void fail(const char *format, ...)
+{
+    char *buffer;
+    va_list arguments;
+
+    va_start(arguments, format);
+    G_vasprintf(&buffer, format, arguments);
+    va_end(arguments);
+
+    std::string message(buffer);
+
+    G_free(buffer);
+    throw std::runtime_error(message);
+}
 
 /* Smallest value which is valid in LAS 1.4 for the given dimension */
 static int min_value(Id dimension)
@@ -53,10 +78,9 @@ static void set_value(pdal::PointRef &point, Id dimension, double value,
 {
     /* The condition is negated to be true for NaN. */
     if (!(value >= min_value(dimension) && value <= max_value(dimension)))
-        G_fatal_error(
-            _("Value %.10g (category %d) is out of range %d-%d for %s"), value,
-            cat, min_value(dimension), max_value(dimension),
-            pdal::Dimension::name(dimension).c_str());
+        fail(_("Value %.10g (category %d) is out of range %d-%d for %s"), value,
+             cat, min_value(dimension), max_value(dimension),
+             pdal::Dimension::name(dimension).c_str());
     point.setField(dimension, static_cast<int>(value));
 }
 
@@ -66,10 +90,9 @@ static dbCatVal *get_column_value(dbCatValArray *values, int cat)
     dbCatVal *value;
 
     if (db_CatValArray_get_value(values, cat, &value) != DB_OK)
-        G_fatal_error(_("No record for category %d in the attribute table"),
-                      cat);
+        fail(_("No record for category %d in the attribute table"), cat);
     if (value->isNull)
-        G_fatal_error(_("NULL value for category %d"), cat);
+        fail(_("NULL value for category %d"), cat);
     return value;
 }
 
@@ -82,7 +105,12 @@ GrassVectorReader::GrassVectorReader(struct Map_info *map,
     Vect_set_constraint_type(map_, GV_POINT);
     /* Skips points without a category in the layer; no effect for -1. */
     Vect_set_constraint_field(map_, settings_.layer);
-    read_next_point();
+    try {
+        read_next_point();
+    }
+    catch (const std::exception &err) {
+        set_error(err.what());
+    }
     /* Coordinates are stored as 32-bit integers, so without an offset,
      * common projected coordinates do not fit with, e.g., millimeter scale.
      * Whole numbers keep the stored coordinates aligned with the scale. */
@@ -127,25 +155,46 @@ pdal::point_count_t GrassVectorReader::read(pdal::PointViewPtr view,
 
     while (n_read < count && has_point_) {
         pdal::PointRef point = view->point(view->size());
-        processOne(point);
-        n_read++;
+        if (processOne(point))
+            n_read++;
     }
+    /* The writer did not start yet, so there is no file for it to finish. */
+    if (!error_.empty())
+        throw pdal::pdal_error(error_);
     return n_read;
 }
 
-/* Used by PDAL in the streaming mode */
+/* Used by PDAL in the streaming mode
+ *
+ * An error ends the points instead of leaving the function as an exception,
+ * because the LAS writer closes its file only when it finishes, not when it is
+ * destroyed. The caller needs to check for the error after the execution.
+ */
 bool GrassVectorReader::processOne(pdal::PointRef &point)
 {
     if (!has_point_)
         return false;
-    check_coordinates();
-    point.setField(Id::X, x_);
-    point.setField(Id::Y, y_);
-    point.setField(Id::Z, z_);
-    set_attributes(point);
-    n_exported_++;
-    read_next_point();
+    try {
+        check_coordinates();
+        point.setField(Id::X, x_);
+        point.setField(Id::Y, y_);
+        point.setField(Id::Z, z_);
+        set_attributes(point);
+        n_exported_++;
+        read_next_point();
+    }
+    catch (const std::exception &err) {
+        set_error(err.what());
+        return false;
+    }
     return true;
+}
+
+/* Store the error message and stop providing points */
+void GrassVectorReader::set_error(const std::string &message)
+{
+    error_ = message;
+    has_point_ = false;
 }
 
 /* Fail when the current point cannot be stored with the scale and offset
@@ -158,10 +207,10 @@ void GrassVectorReader::check_coordinates() const
     if (std::fabs(x_ - offset_x_) / settings_.xy_scale > INT32_MAX ||
         std::fabs(y_ - offset_y_) / settings_.xy_scale > INT32_MAX ||
         std::fabs(z_ - offset_z_) / settings_.z_scale > INT32_MAX)
-        G_fatal_error(_("Point at %f,%f,%f is too far from the first exported "
-                        "point at %.0f,%.0f,%.0f to be stored with the given "
-                        "scale. Use a larger value for the scale."),
-                      x_, y_, z_, offset_x_, offset_y_, offset_z_);
+        fail(_("Point at %f,%f,%f is too far from the first exported "
+               "point at %.0f,%.0f,%.0f to be stored with the given "
+               "scale. Use a larger value for the scale."),
+             x_, y_, z_, offset_x_, offset_y_, offset_z_);
 }
 
 /* Advance to the next point which fulfills the selection */
@@ -172,7 +221,7 @@ void GrassVectorReader::read_next_point()
         int type = Vect_read_next_line(map_, line_, cats_);
 
         if (type == -1)
-            G_fatal_error(_("Unable to read vector map"));
+            fail(_("Unable to read vector map"));
         if (type == -2)
             return;
 
@@ -203,8 +252,7 @@ int GrassVectorReader::get_layer_category(int layer) const
     int cat;
 
     if (!Vect_cat_get(cats_, layer, &cat))
-        G_fatal_error(_("Point at %f,%f has no category in layer %d"), x_, y_,
-                      layer);
+        fail(_("Point at %f,%f has no category in layer %d"), x_, y_, layer);
     return cat;
 }
 
@@ -238,17 +286,17 @@ void GrassVectorReader::set_attributes(pdal::PointRef &point)
     int n_returns = point.getFieldAs<int>(Id::NumberOfReturns);
 
     if (return_number > n_returns)
-        G_fatal_error(_("Return number %d is greater than number of returns %d "
-                        "(category %d)"),
-                      return_number, n_returns, cat_);
+        fail(_("Return number %d is greater than number of returns %d "
+               "(category %d)"),
+             return_number, n_returns, cat_);
 
     if (settings_.rgb_column_values) {
         const char *color = db_get_string(
             get_column_value(settings_.rgb_column_values, cat_)->val.s);
 
         if (G_str_to_color(color, &red, &green, &blue) != 1)
-            G_fatal_error(_("Invalid color definition '%s' for category %d"),
-                          color, cat_);
+            fail(_("Invalid color definition '%s' for category %d"), color,
+                 cat_);
         set_color(point, red, green, blue);
     }
     if (settings_.color_table) {
@@ -276,19 +324,18 @@ void GrassVectorReader::set_attributes(pdal::PointRef &point)
             point.setField(Id::NumberOfReturns, 3);
             break;
         default:
-            G_fatal_error(_("Category %d in layer %d is not a return category "
-                            "(1 is first, 2 is mid, 3 is last)"),
-                          cat, settings_.return_layer);
+            fail(_("Category %d in layer %d is not a return category "
+                   "(1 is first, 2 is mid, 3 is last)"),
+                 cat, settings_.return_layer);
         }
     }
     if (settings_.class_layer) {
         int cat = get_layer_category(settings_.class_layer);
 
         if (cat < 0 || cat > max_value(Id::Classification))
-            G_fatal_error(_("Category %d in layer %d is out of range 0-%d for "
-                            "a class"),
-                          cat, settings_.class_layer,
-                          max_value(Id::Classification));
+            fail(_("Category %d in layer %d is out of range 0-%d for "
+                   "a class"),
+                 cat, settings_.class_layer, max_value(Id::Classification));
         point.setField(Id::Classification, cat);
     }
     if (settings_.rgb_layer) {

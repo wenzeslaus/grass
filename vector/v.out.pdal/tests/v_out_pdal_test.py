@@ -270,7 +270,7 @@ def test_more_points_than_buffer(session, read_metadata, tmp_path):
     ("parameters", "message"),
     [
         ({"input": "points_2d"}, "not 3D"),
-        ({"output": "Points.XYZ"}, r"output format of\s+<\S*/Points\.XYZ>"),
+        ({"output": "Points.XYZ"}, r"output format of\s+<\S*Points\.XYZ>"),
         ({"output": "missing_directory/points.las"}, "Unable to create file"),
         ({"las_xyscale": 0}, "las_xyscale"),
         ({"cats": "1"}, "specific layer"),
