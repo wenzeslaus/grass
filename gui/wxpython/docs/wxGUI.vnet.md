@@ -13,7 +13,7 @@ modules. It allows perform network analysis directly in
 *[wxGUI](wxGUI.md)* without need to use command line. The tool can be
 launched from Layer Manager menu *Vector → Network analysis → Vector
 network analysis tool* or from Map Display toolbar *Analyse map → Vector
-network analysis tool* ![icon](icons/vector-tools.png).
+network analysis tool* ![Vector network analysis tool](icons/vector-tools.png).
 
 ![Vector Network Analysis Tool](wxGUI_vnet.jpg)  
 *Subsets for nearest centers ([v.net.alloc](v.net.alloc.md))*

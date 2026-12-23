@@ -9,8 +9,8 @@ index: topic_GUI|GUI
 The **Attribute Table Manager** is a *[wxGUI](wxGUI.md)* component to
 query, edit, and manage attribute data for vector maps. The attribute
 table manager can be launched by clicking on icon
-![icon](icons/table.png) in the toolbar. It's also available as a
-stand-alone module *g.gui.dbmgr*.
+![Show attribute table](icons/table.png) in the toolbar. It's also available as
+a stand-alone module *g.gui.dbmgr*.
 
 *Attribute table manager* allows you to:
 

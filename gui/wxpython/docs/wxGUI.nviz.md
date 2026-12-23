@@ -38,14 +38,15 @@ display mode.
 
 ![toolbar](wxGUI_nviz_toolbar.jpg)
 
-![icon](icons/script-save.png)  *Generate command for m.nviz.image*:
+![Generate command for m.nviz.image](icons/script-save.png)
+*Generate command for m.nviz.image*:
 Generate command for m.nviz.image based on current state.
 
-![icon](icons/settings.png)  *Show 3D view mode settings*:
+![Show 3D view mode settings](icons/settings.png)  *Show 3D view mode settings*:
 Show dialog with settings for wxGUI 3D view mode. The user settings can
 be stored in wxGUI settings file.
 
-![icon](icons/help.png)  *Show help*:
+![Show help](icons/help.png)  *Show help*:
 Show this help.
 
 ## 3D View Layer Manager Toolbox

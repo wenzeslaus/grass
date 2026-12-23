@@ -46,7 +46,7 @@ The Graphical Modeler allows you to:
 
 The Graphical Modeler can be launched from the Layer Manager menu
 `File -> Graphical modeler` or from the main toolbar
-![icon](icons/modeler-main.png). It's also available as stand-alone
+![Graphical Modeler](icons/modeler-main.png). It's also available as stand-alone
 module *g.gui.gmodeler*.
 
 The main Graphical Modeler menu contains options which enable the user
@@ -163,8 +163,8 @@ d.legend raster=zipcodes_avg lines=50 thin=5 labelnum=5 color=black fontsize=10
 ### Defining the workflow in the Graphical Modeler
 
 To start performing above steps as an automatic process with the
-Graphical Modeler press the ![icon](icons/modeler-main.png) icon or type
-*g.gui.gmodeler*. The simplest way of inserting elements is by adding
+Graphical Modeler press the ![Graphical Modeler](icons/modeler-main.png) icon or
+type *g.gui.gmodeler*. The simplest way of inserting elements is by adding
 the complete GRASS command to the Command field in the GRASS command
 dialog (see figure below). With full text search one can do faster
 module hunting. Next, the label and the command can be added. In case
@@ -203,7 +203,7 @@ for download.
 
 - Download: [Example Model](g_gui_gmodeler_zipcodes_avg_elevation.gxm).
 
-The model is run by clicking the *Run* button ![run](icons/execute.png).
+The model is run by clicking the *Run* button ![Run](icons/execute.png).
 When all inputs are set, the results can be displayed as shown in the
 next Figure:
 
