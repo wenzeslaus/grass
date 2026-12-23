@@ -731,6 +731,14 @@ int Rast3d_fpcompress_read_xdr_nums(int fd, char *dst, int nofNum,
         Rast3d_error("Rast3d_fpcompress_read_xdr_nums: read error");
         return 0;
     }
+    /* A tile stored without compression has all bytes of the file except the
+     * first one, and its size is not checked. */
+    if (status != nofNum * nBytes + 1 && status != fileBytes - 1) {
+        Rast3d_error("Rast3d_fpcompress_read_xdr_nums: got %d bytes, "
+                     "expected %d",
+                     status, nofNum * nBytes + 1);
+        return 0;
+    }
 
     /* This code is kept for backward compatibility */
     if (*compressBuf++ == 1) {

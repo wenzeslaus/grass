@@ -109,6 +109,10 @@ static void read_data_fp_compressed(int fd, int row, unsigned char *data_buf,
         G_fatal_error(_("Error uncompressing fp raster data for row %d of "
                         "<%s>: error code %d"),
                       row, fcb->name, ret);
+    if ((size_t)ret != bufsize)
+        G_fatal_error(_("Error uncompressing fp raster data for row %d of "
+                        "<%s>: got %d bytes, expected %d"),
+                      row, fcb->name, ret, (int)bufsize);
 }
 
 static void rle_decompress(unsigned char *dst, const unsigned char *src,
@@ -914,7 +918,8 @@ static int read_null_bits_compressed(int null_fd, unsigned char *flags, int row,
         G_fatal_error(_("Compressed null data for row %d of <%s> is too large"),
                       row, fcb->name);
 
-    if (G_lz4_expand(compressed_buf, (int)readamount, flags, (int)size) < 1) {
+    if (G_lz4_expand(compressed_buf, (int)readamount, flags, (int)size) !=
+        (int)size) {
         G_fatal_error(_("Error uncompressing null data for row %d of <%s>"),
                       row, fcb->name);
     }
