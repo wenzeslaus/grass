@@ -1,0 +1,258 @@
+<h2>DESCRIPTION</h2>
+
+<em>r3.in.pdal</em> creates 3D raster maps from point clouds using binning. Each
+point is assigned to the 3D cell it falls into and the values of a 3D
+cell are computed from all its points. The tool reads files in the LAS,
+LAZ, and COPC formats and in other formats supported by the PDAL library.
+
+<p>
+The extent and resolution of the 3D raster maps are given by the 3D
+computational region, so its top, bottom, and vertical resolution need to
+be set before running the tool. Points outside of the region are not
+used.
+
+<h3>Outputs</h3>
+
+At least one output needs to be specified.
+
+<table>
+<tr>
+  <th>Output</th>
+  <th>Value</th>
+  <th>Cells without points</th>
+</tr>
+<tr>
+  <td><b>n</b></td>
+  <td>Number of points in the 3D cell</td>
+  <td>0</td>
+</tr>
+<tr>
+  <td><b>sum</b></td>
+  <td>Sum of values of the points in the 3D cell</td>
+  <td>0</td>
+</tr>
+<tr>
+  <td><b>mean</b></td>
+  <td>Mean of values of the points in the 3D cell</td>
+  <td>null</td>
+</tr>
+<tr>
+  <td><b>proportional_n</b></td>
+  <td><b>n</b> divided by the number of points in the vertical column</td>
+  <td>0, or null when the whole column has no points</td>
+</tr>
+<tr>
+  <td><b>proportional_sum</b></td>
+  <td><b>sum</b> divided by the sum of values in the vertical column</td>
+  <td>0, or null when the sum for the whole column is zero</td>
+</tr>
+</table>
+
+<p>
+<img src="r3_in_pdal_proportional_n.png" alt="Proportional count of points per 3D cell">
+<p>
+<em>Figure: Proportional count of points per 3D cell (<b>proportional_n</b>).
+When 50% of all points in a vertical column fall into a given 3D cell, the
+value is 0.5. Here, the green color was assigned to 0.5, red to 1, and
+yellow to 0. The figure shows vertical slices and green color indicates
+high vegetation while red color indicates bare ground.</em>
+
+<p>
+A vertical column consists of the 3D cells within the computational
+region, so points above its top and below its bottom do not influence the
+proportional outputs. Using <b>proportional_sum</b> is meaningful for values
+which are not negative, such as intensity.
+
+<h3>Values of points</h3>
+
+The values used for <b>sum</b>, <b>mean</b>, and <b>proportional_sum</b> are
+intensities by default. Another dimension (variable) can be selected
+using the <b>dimension</b> option or, using its PDAL name, the
+<b>user_dimension</b> option. The outputs <b>n</b> and <b>proportional_n</b> do
+not use any values.
+
+<p>
+Intensity is multiplied by <b>iscale</b>. The Z coordinate is transformed by
+<b>zscale</b> and <b>base_raster</b>, both when it is used to find the 3D cell
+and when it is used as a value (<code>dimension=z</code>).
+
+<p>
+A point with a value which is not a number is counted, but it makes
+<b>sum</b> and <b>mean</b> of its 3D cell and <b>proportional_sum</b> of the whole
+vertical column null.
+
+<h3>Selecting points</h3>
+
+Points can be selected by return using <b>return_filter</b>, by class using
+<b>class_filter</b>, and by intensity using <b>irange</b>. The range applies to
+intensity multiplied by <b>iscale</b>. The option values <code>mid</code> and <code>last</code>
+select only points from pulses with more than one return.
+
+<h3>Height above ground</h3>
+
+When <b>base_raster</b> is provided, its values are subtracted from the Z
+coordinates (after multiplying them by <b>zscale</b>). With a digital
+elevation model as the base raster, the vertical axis of the 3D raster is
+height above the ground, so top and bottom of the computational region
+need to be set accordingly. Points in null cells or outside of the base
+raster are not used.
+
+<p>
+The base raster is read in the 2D resolution of the computational region
+unless the <b>-d</b> flag is used to read it in its own extent and
+resolution.
+
+<h3>Coordinate reference systems</h3>
+
+Points are reprojected when the coordinate reference system (CRS) of the
+file differs from the CRS of the project. Only the horizontal coordinates
+are reprojected. The Z coordinates keep the units of the file (use
+<b>zscale</b> to convert them). When the file does not contain its CRS or
+when the CRS is wrong, the right one can be provided using <b>input_srs</b>.
+The <b>-o</b> flag disables the check and the reprojection, and the
+coordinates are used as they are.
+
+<h2>NOTES</h2>
+
+<h3>Memory</h3>
+
+Points are not kept in memory, but values for all 3D cells of the
+computational region are. Memory needed does not depend on the number of
+points. It depends on the number of 3D cells and on the requested
+outputs:
+
+<table>
+<tr>
+  <th>Outputs</th>
+  <th>Bytes per 3D cell</th>
+</tr>
+<tr>
+  <td><b>n</b>, <b>proportional_n</b></td>
+  <td>4</td>
+</tr>
+<tr>
+  <td><b>sum</b>, <b>proportional_sum</b></td>
+  <td>8</td>
+</tr>
+<tr>
+  <td><b>mean</b> or all outputs</td>
+  <td>12</td>
+</tr>
+</table>
+
+<p>
+Each of the proportional outputs needs additional 8 bytes per vertical
+column.
+
+<p>
+For example, a 3D raster with 1000 rows, 1000 columns, and 50 depths has
+50 million 3D cells and needs about 200 MB for <b>n</b> and 600 MB for
+<b>mean</b>. The number of 3D cells is reported by <code>g.region -p3</code>.
+
+<h3>Precision</h3>
+
+Values are accumulated in double precision, but the 3D raster maps are
+stored in single precision (FCELL) which has about 7 significant digits.
+Counts up to 16,777,216 (2<sup>24</sup>) are exact. One 3D cell can have at most
+4,294,967,295 points. The tool does not check this limit and counts of
+more points are wrong.
+
+<h3>Boundaries of cells</h3>
+
+A point exactly on the boundary between two 3D cells belongs to the cell
+to the east, to the south, or above. Consequently, points on the eastern,
+southern, and top edge of the computational region are not used.
+
+<h3>Multiple files</h3>
+
+Names of several files can be provided in a text file using the <b>file</b>
+option, one name per line. The points are treated as if they were in one
+file. The files can have different CRSs unless <b>input_srs</b> is used, which
+applies to all files.
+
+<h2>EXAMPLES</h2>
+
+<h3>Basic import of the data</h3>
+
+Set the region according to a 2D raster and add 3D minimum (bottom),
+maximum (top), and vertical (top-bottom) resolution:
+
+<div class="code"><pre>
+g.region raster=secref b=80 t=160 tbres=5 -p3
+</pre></div>
+
+<p>
+Now, <em>r3.in.pdal</em> will create the 3D rasters of the size given by the
+computational region:
+
+<div class="code"><pre>
+r3.in.pdal input=points.las n=points_n sum=points_sum \
+    mean=points_mean proportional_n=points_n_prop \
+    proportional_sum=points_sum_prop
+</pre></div>
+
+<h3>Vertical structure of vegetation</h3>
+
+Create a raster map of the ground from points classified as ground:
+
+<div class="code"><pre>
+r.in.pdal input=points.las output=ground method=mean class_filter=2
+</pre></div>
+
+<p>
+If the points are not dense enough to fill the raster continuously, fill
+the gaps, for example using <em><a href="r.fillnulls.html">r.fillnulls</a></em>.
+
+<p>
+Find the maximum height of vegetation above the ground to determine the
+top of the 3D raster. The class numbers 3, 4, and 5 are the standard
+ASPRS classes for low, medium, and high vegetation:
+
+<div class="code"><pre>
+r.in.pdal input=points.las output=veg_max method=max class_filter=3,4,5 \
+    base_raster=ground
+r.univar map=veg_max
+</pre></div>
+
+<p>
+Set the vertical extent of the computational region to heights above the
+ground and set the resolution of 3D cells which is separate from the 2D
+resolution:
+
+<div class="code"><pre>
+g.region raster=ground b=0 t=40 res3=5 tbres=1 -p3
+</pre></div>
+
+<p>
+Count vegetation points in each 3D cell and compute the proportion of the
+points in the vertical column. The <b>-d</b> flag ensures that the ground
+raster is used in its own resolution:
+
+<div class="code"><pre>
+r3.in.pdal input=points.las n=veg_n proportional_n=veg_n_prop \
+    class_filter=3,4,5 base_raster=ground -d
+</pre></div>
+
+<h2>REFERENCES</h2>
+
+<ul>
+<li>V. Petras, A. Petrasova, J. Jeziorska, H. Mitasova (2016): <em>Processing
+UAV and lidar point clouds in GRASS GIS</em>. XXIII ISPRS Congress 2016
+[<a href="https://doi.org/10.5194/isprs-archives-XLI-B7-945-2016">ISPRS
+Archives</a>,
+<a href="https://www.researchgate.net/publication/304340172_Processing_UAV_and_lidar_point_clouds_in_GRASS_GIS">ResearchGate</a>]</li>
+<li><a href="https://github.com/ASPRSorg/LAS">ASPRS LAS format</a></li>
+<li><a href="https://pdal.io/">PDAL - Point Data Abstraction Library</a></li>
+</ul>
+
+<h2>SEE ALSO</h2>
+
+<em><a href="g.region.html">g.region</a>, <a href="r.in.pdal.html">r.in.pdal</a>,
+<a href="r3.in.lidar.html">r3.in.lidar</a>, <a href="r3.in.xyz.html">r3.in.xyz</a>,
+<a href="r3.mapcalc.html">r3.mapcalc</a>, <a href="r3.to.rast.html">r3.to.rast</a>,
+<a href="v.in.pdal.html">v.in.pdal</a></em>
+
+<h2>AUTHORS</h2>
+
+Vaclav Petras, <a href="https://geospatial.ncsu.edu/geoforall/">NCSU GeoForAll
+Lab</a>

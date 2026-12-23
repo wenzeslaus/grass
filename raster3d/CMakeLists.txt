@@ -28,6 +28,10 @@ if(MSVC)
     list(REMOVE_ITEM raster3d_modules_list r3.in.v5d r3.out.v5d)
 endif()
 
+if(WITH_PDAL)
+    list(APPEND raster3d_modules_list r3.in.pdal)
+endif()
+
 add_custom_target(
     ALL_RASTER3D_MODULES
     ALL
@@ -121,6 +125,27 @@ build_program_in_subdir(
         grass_segment
     PRIMARY_DEPENDS LIBLAS
 )
+
+if(WITH_PDAL)
+    file(
+        GLOB r3_in_pdal_SOURCES
+        CONFIGURE_DEPENDS
+        "r3.in.pdal/*.c"
+        "r3.in.pdal/*.cpp"
+    )
+    build_program_in_subdir(
+        r3.in.pdal
+        SOURCES "${r3_in_pdal_SOURCES}"
+        DEPENDS
+            ${LIBM}
+            grass_gis
+            grass_gproj
+            grass_raster
+            grass_raster3d
+            grass_segment
+        PRIMARY_DEPENDS ${PDAL}
+    )
+endif()
 
 build_program_in_subdir(
     r3.out.netcdf
