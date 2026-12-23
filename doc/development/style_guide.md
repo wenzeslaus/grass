@@ -403,6 +403,19 @@ Information which a reader needs to use the tool, such as a legend, the meaning
 of values, or a convention, must not be only in an image. Put it in the text
 too, for example as a list or a table.
 
+The `check-image-alt-text` hook of [pre-commit](#using-pre-commit) finds
+alternative texts which do not follow this. The tool name and words such as
+example do not count as the three words. To check one page, use:
+
+```bash
+pre-commit run check-image-alt-text --files raster/r.sometool/r.sometool.md
+```
+
+Older images which do not pass are in `utils/image_alt_text_allowlist.txt`. When
+you fix or remove one of them, the hook removes its entry, so include that change
+in your commit. When you rename a page, rename it in its entries as well. Fix the
+text of new images instead of adding them to the allowlist.
+
 ## Best Practices
 
 ### General
