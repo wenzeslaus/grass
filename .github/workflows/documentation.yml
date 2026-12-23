@@ -82,6 +82,15 @@ jobs:
             echo "VERSION=${VERSION}"
             echo "YEAR=${YEAR}"
           } >> "${GITHUB_ENV}"
+          # Links in the Markdown pages and llms.txt lead to the deployed
+          # version. The versioned tree of a release branch stays valid when
+          # grass-stable moves on.
+          if [[ "${GITHUB_REF_NAME}" == releasebranch_* ]]; then
+            base_url="https://grass.osgeo.org/grass${MAJOR}${MINOR}/manuals/"
+          else
+            base_url="https://grass.osgeo.org/grass-devel/manuals/"
+          fi
+          echo "GRASS_DOCS_LLMS_BASE_URL=${base_url}" >> "${GITHUB_ENV}"
 
       - name: Checkout addons
         id: checkout_addons
@@ -292,6 +301,7 @@ jobs:
           export COPYRIGHT="&copy; 2003-$YEAR GRASS Development Team, GRASS $VERSION Documentation"
           cd "${MKDOCS_DIR}" || exit
           export PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}"
+          export GRASS_DOCS_LLMS_STRICT=1
           zensical build
 
       - name: Build Sphinx documentation
@@ -301,6 +311,22 @@ jobs:
           make sphinxdoclib
 
       - wait-all:
+
+      # Fails when a page is missing in llms.txt, or when tab labels or titles
+      # are missing in the Markdown pages. Icons, links, and tag listings are
+      # not checked.
+      - name: Complete llms.txt and Markdown pages
+        run: |
+          cd "${MKDOCS_DIR}" || exit
+          python scripts/llms_postprocess.py
+          grep -q '^## Command line$' site/r.slope.aspect.md || {
+            echo "::error::Tab labels are missing in the Markdown pages (scripts/llms_preprocess.py)"
+            exit 1
+          }
+          head -n 1 site/index.md | grep -q '^# ' || {
+            echo "::error::The title is missing in the Markdown pages (scripts/llms_postprocess.py)"
+            exit 1
+          }
 
       # Moved only after Zensical has finished, as it writes to the same site
       # directory.

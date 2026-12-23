@@ -150,6 +150,8 @@ if(NOT WITH_FHS)
         COMMAND
             ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/scripts/grass_markdown.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/scripts/llms_postprocess.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/scripts/llms_preprocess.py
             ${mkdocs_dir}/scripts
         COMMAND
             ${CMAKE_COMMAND} -E copy_if_different
@@ -275,7 +277,7 @@ if(NOT WITH_FHS)
         ${docs_site_all}
         COMMAND
             ${mkdocs_env} ${CMAKE_COMMAND} -DZENSICAL=${zensical}
-            -DDOCS_DIR=${mkdocs_dir} -P
+            -DPYTHON=${Python3_EXECUTABLE} -DDOCS_DIR=${mkdocs_dir} -P
             ${CMAKE_SOURCE_DIR}/cmake/build_docs_site.cmake
         DEPENDS copy_mkdocs_files build_check ${site_source_targets}
         VERBATIM

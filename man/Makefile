@@ -30,6 +30,8 @@ DSTFILES := \
 	$(MDDIR)/source/favicon.ico \
 	$(MDDIR)/source/grassdocs.css \
 	$(MDDIR)/scripts/grass_markdown.py \
+	$(MDDIR)/scripts/llms_postprocess.py \
+	$(MDDIR)/scripts/llms_preprocess.py \
 	$(MDDIR)/source/index.md \
 	$(MDDIR)/overrides/main.html \
 	$(MDDIR)/overrides/partials/copyright.html \
@@ -303,6 +305,12 @@ $(MDDIR)/source/command_line_intro.md: mkdocs/docs/command_line_intro.md
 $(MDDIR)/scripts/grass_markdown.py: mkdocs/scripts/grass_markdown.py | $(MDDIR)/scripts
 	$(INSTALL_DATA) $< $@
 
+$(MDDIR)/scripts/llms_postprocess.py: mkdocs/scripts/llms_postprocess.py | $(MDDIR)/scripts
+	$(INSTALL_DATA) $< $@
+
+$(MDDIR)/scripts/llms_preprocess.py: mkdocs/scripts/llms_preprocess.py | $(MDDIR)/scripts
+	$(INSTALL_DATA) $< $@
+
 $(MDDIR)/scripts:
 	$(MKDIR) $@
 
@@ -337,12 +345,14 @@ $(MDDIR)/overrides/fragments/tags/default/listing.html: mkdocs/overrides/fragmen
 	$(INSTALL_DATA) $< $@
 
 # A failed build leaves an incomplete site, which is removed because the help
-# system uses the site whenever its directory exists.
+# system uses the site whenever its directory exists. The site is usable without
+# the last step, so its failure is ignored.
 build-mkdocs:
 	@cd $(MDDIR) && SITE_NAME="GRASS $(GRASS_VERSION_MAJOR).$(GRASS_VERSION_MINOR) Documentation" \
 	COPYRIGHT="&copy; 2003-$(GRASS_VERSION_DATE) GRASS Development Team, GRASS $(GRASS_VERSION_NUMBER) Documentation" \
 	PYTHONPATH="scripts$${PYTHONPATH:+:$$PYTHONPATH}" \
 	"$(ZENSICAL_COMMAND)" build || { rm -rf "$(MDDIR)/site" ; exit 1 ; }
+	-@cd $(MDDIR) && $(PYTHON) scripts/llms_postprocess.py
 
 serve-mkdocs:
 	@cd $(MDDIR) ; SITE_NAME="GRASS $(GRASS_VERSION_MAJOR).$(GRASS_VERSION_MINOR) Documentation" \
