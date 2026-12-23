@@ -58,11 +58,11 @@ EXTRA_CLEAN_DIRS := $(wildcard __pycache__)
 
 IDXCATS := $(foreach cat,$(categories),$(lastword $(subst :, ,$(cat))))
 
-IDXSRC = full_index index topics keywords graphical_index manual_gallery class_graphical parser_standard_options $(IDXCATS)
+IDXSRC = full_index index topics keywords graphical_index manual_gallery guimodules_graphical parser_standard_options $(IDXCATS)
 
 INDICES := $(patsubst %,$(HTMLDIR)/%.html,$(IDXSRC))
 
-IDXSRC_MD = full_index index topics graphical_index manual_gallery class_graphical parser_standard_options $(IDXCATS)
+IDXSRC_MD = full_index index topics graphical_index manual_gallery guimodules_graphical parser_standard_options $(IDXCATS)
 INDICES_MD := $(patsubst %,$(MDDIR)/source/%.md,$(IDXSRC_MD))
 
 ALL_HTML := $(wildcard $(HTMLDIR)/*.*.html)
@@ -222,13 +222,15 @@ $(MDDIR)/source/parser_standard_options.md: $(ALL_MD)
 	$(call build_pso_md)
 	touch $@
 
+# One run of the script writes the pages of all tool groups. The target is the
+# page written last, so a failed run is repeated.
 # TODO: this should be done in the same way as category_rule
-$(HTMLDIR)/class_graphical.html: $(ALL_HTML)
+$(HTMLDIR)/guimodules_graphical.html: $(ALL_HTML) build_class_graphical.py build_html.py
 	$(call build_class_graphical)
 	touch $@
 
 # TODO: this should be done in the same way as category_rule
-$(MDDIR)/source/class_graphical.md: $(ALL_MD)
+$(MDDIR)/source/guimodules_graphical.md: $(ALL_MD) build_class_graphical.py build_md.py
 	$(call build_class_graphical_md)
 	touch $@
 

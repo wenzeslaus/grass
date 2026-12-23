@@ -25,12 +25,15 @@ from build import (
     to_title,
     write_footer,
 )
+from build_class import no_intro_page_classes
 from build_html import (
     get_desc,
     header1_tmpl,
     man_dir,
     modclass_intro_tmpl,
 )
+
+no_intro_page_families = {*no_intro_page_classes, "wxGUI", "guimodules"}
 
 graphical_index_style = """\
 <style>
@@ -142,14 +145,15 @@ def generate_page_for_category(
         )
         output.write(header_graphical_index_tmpl)
 
-        if module_family.lower() not in {"general", "postscript"}:
+        if module_family not in no_intro_page_families:
+            intro_page_prefix = module_family
             if module_family == "raster3d":
                 # convert keyword to nice form
                 module_family = "3D raster"
             output.write(
                 modclass_intro_tmpl.substitute(
                     modclass=to_title(module_family),
-                    modclass_lower=module_family.lower(),
+                    modclass_lower=intro_page_prefix,
                 )
             )
         if module_family == "wxGUI":
@@ -201,13 +205,14 @@ def generate_page_for_category_md(
     with open(filename + ".tmp", "w") as output:
         output.write(graphical_index_style)
 
-        if module_family.lower() not in {"general", "postscript"}:
+        if module_family not in no_intro_page_families:
+            intro_page_prefix = module_family
             if module_family == "raster3d":
                 # convert keyword to nice form
                 module_family = "3D raster"
             output.write(
                 modclass_intro_tmpl.substitute(
-                    modclass=module_family, modclass_lower=module_family.lower()
+                    modclass=module_family, modclass_lower=intro_page_prefix
                 )
             )
         if module_family == "wxGUI":
@@ -293,6 +298,7 @@ def main():
         ("t", "temporal"),
         ("v", "vector"),
         ("wxGUI", "wxGUI"),
+        # The Makefile uses the last page as its target.
         ("g.gui", "guimodules"),
     ]
 
