@@ -290,6 +290,8 @@ More notes on markup:
 - Flags and parameter names written in boldface like `**-f**` and
   `**input**`.
 - Shell commands, names, values, etc. should use `` `42` ``.
+  A literal dollar sign outside of code needs to be escaped (`\$`) because
+  text between two dollar signs is math.
 - Emphasized phrases `*should use italics*`.
 - In order to minimize potential git merge conflicts, please break a line at
   approximately 70-80 chars.

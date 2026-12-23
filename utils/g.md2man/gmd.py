@@ -62,7 +62,7 @@ INLINE_RE = re.compile(
 # Backslash escapes are replaced with private use area placeholders
 # before inline parsing so that an emphasis span cannot pair with an
 # escaped asterisk; they are restored when text is emitted.
-ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|])")
+ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|$])")
 ESCAPE_PLACEHOLDER_BASE = 0xE000
 ESCAPE_PLACEHOLDER_RE = re.compile(r"[\ue000-\ue0ff]")
 
