@@ -83,11 +83,10 @@ def main(ext):
                     "</li>\n".format(html=html_file, img=image, name=label)
                 )
             else:
-                output.write(
-                    "[![{name}]({img})]({link}.md)\n".format(
-                        link=html_file.removesuffix(".html"), img=image, name=label
-                    )
-                )
+                link = html_file
+                if not link.startswith("https://"):
+                    link = link.removesuffix(".html") + ".md"
+                output.write(f"[![{label}]({image})]({link})\n")
 
         if ext == "html":
             output.write("</ul>")
