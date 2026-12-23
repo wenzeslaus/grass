@@ -45,6 +45,10 @@ void G__md_print_escaped(FILE *f, const char *str, const char *indent)
         case '*':
             fputs("\\*", f);
             break;
+        case '$':
+            /* A pair of dollar signs would be inline math. */
+            fputs("\\$", f);
+            break;
         default:
             fputc(*s, f);
         }

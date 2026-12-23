@@ -315,6 +315,11 @@ def test_inline_escapes_and_autolink():
     assert nodes == ["a * literal ", "https://example.com"]
 
 
+def test_escaped_dollar_sign():
+    nodes = gmd.parse_inline(r"Default: *\$GISDBASE/\$MAPSET*")
+    assert nodes == ["Default: ", ("i", [], ["$GISDBASE/$MAPSET"])]
+
+
 def test_escaped_asterisk_does_not_pair_with_emphasis():
     nodes = gmd.parse_inline(r"The *db.\** set and *v.db.\** set")
     assert ("i", [], ["db.*"]) in nodes
