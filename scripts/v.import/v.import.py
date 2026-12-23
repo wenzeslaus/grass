@@ -97,9 +97,6 @@
 import sys
 import os
 import atexit
-import xml.etree.ElementTree as ET  # only needed for GDAL version < 2.4.1
-import re  # only needed for GDAL version < 2.4.1
-from pathlib import Path
 
 import grass.script as gs
 from grass.exceptions import CalledModuleError
@@ -121,15 +118,6 @@ def cleanup():
         gs.try_remove(SRCGISRC)
 
 
-def gdal_version():
-    """Returns the GDAL version as tuple"""
-    return gs.parse_command("g.version", flags="reg")["gdal"]
-
-
-def GDAL_COMPUTE_VERSION(maj, min, rev):
-    return (maj) * 1000000 + (min) * 10000 + (rev) * 100
-
-
 def is_projection_matching(OGRdatasource, layer):
     """Returns True if current location projection
     matches dataset projection, otherwise False"""
@@ -140,31 +128,6 @@ def is_projection_matching(OGRdatasource, layer):
         return True
     except CalledModuleError:
         return False
-
-
-def fix_gfsfile(input):
-    """Fixes the gfs file of an gml file by adding the SRSName
-
-    :param input: gml file name to import with v.import
-    :type input: str
-    """
-    # get srs string from gml file
-    gmltree = ET.parse(input)
-    gmlroot = gmltree.getroot()
-    gmlstring = ET.tostring(gmlroot).decode("utf-8")
-    srs_str = re.search(r"srsname=\"(.*?)\"", gmlstring.lower()).groups()[0]
-
-    # set srs string in gfs file
-    gml = os.path.basename(input).split(".")[-1]
-    gfsfile = input.replace(gml, "gfs")
-    if Path(gfsfile).is_file():
-        tree = ET.parse(gfsfile)
-        root = tree.getroot()
-        gfsstring = ET.tostring(root).decode("utf-8")
-        if "srsname" not in gfsstring.lower():
-            for featClass in root.findall("GMLFeatureClass"):
-                ET.SubElement(featClass, "SRSName").text = srs_str
-            tree.write(gfsfile)
 
 
 def main():
@@ -261,20 +224,6 @@ def main():
     # create temp location from input without import
     gs.verbose(_("Creating temporary project for <%s>...") % OGRdatasource)
     try:
-        if OGRdatasource.lower().endswith("gml"):
-            try:
-                from osgeo import gdal
-
-                gdal.DontUseExceptions()
-            except ImportError:
-                gs.fatal(
-                    _(
-                        "Unable to load GDAL Python bindings (requires package "
-                        "'python-gdal' being installed)"
-                    )
-                )
-            if int(gdal.VersionInfo("VERSION_NUM")) < GDAL_COMPUTE_VERSION(2, 4, 1):
-                fix_gfsfile(OGRdatasource)
         gs.run_command(
             "v.in.ogr",
             input=OGRdatasource,
@@ -341,20 +290,6 @@ def main():
     # import into temp location
     gs.message(_("Importing <%s> ...") % OGRdatasource)
     try:
-        if OGRdatasource.lower().endswith("gml"):
-            try:
-                from osgeo import gdal
-
-                gdal.DontUseExceptions()
-            except ImportError:
-                gs.fatal(
-                    _(
-                        "Unable to load GDAL Python bindings (requires package "
-                        "'python-gdal' being installed)"
-                    )
-                )
-            if int(gdal.VersionInfo("VERSION_NUM")) < GDAL_COMPUTE_VERSION(2, 4, 1):
-                fix_gfsfile(OGRdatasource)
         gs.run_command(
             "v.in.ogr", input=OGRdatasource, flags=vflags, overwrite=overwrite, **vopts
         )
