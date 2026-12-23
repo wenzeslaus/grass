@@ -69,6 +69,9 @@ static struct vector rules = {.elsize = sizeof(struct rule), .increment = 50};
    - RULE_EXCLUDES
    - RULE_COLLECTIVE
 
+   All types except RULE_REQUIRED describe a relation, so a rule of these
+   types with only one option says nothing and is ignored.
+
    \param type rule type
    \param nopts number of options in the array
    \param opts array of options
@@ -76,6 +79,9 @@ static struct vector rules = {.elsize = sizeof(struct rule), .increment = 50};
 void G_option_rule(int type, int nopts, void **opts)
 {
     struct rule rule;
+
+    if (type != RULE_REQUIRED && nopts < 2)
+        return;
 
     rule.type = type;
     rule.count = nopts;
@@ -235,12 +241,21 @@ static char *get_rule_message(const struct rule *rule)
                        get_name(rule->opts[0]), describe_rule(rule, 1, 1));
         break;
     case RULE_REQUIRES_ALL:
-        G_asprintf(&msg, _("Option <%s> requires all of %s"),
-                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        if (rule->count > 2)
+            G_asprintf(&msg, _("Option <%s> requires all of %s"),
+                       get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        else
+            G_asprintf(&msg, _("Option <%s> requires %s"),
+                       get_name(rule->opts[0]), describe_rule(rule, 1, 0));
         break;
     case RULE_EXCLUDES:
-        G_asprintf(&msg, _("Option <%s> is mutually exclusive with all of %s"),
-                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        if (rule->count > 2)
+            G_asprintf(&msg,
+                       _("Option <%s> is mutually exclusive with all of %s"),
+                       get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        else
+            G_asprintf(&msg, _("Options %s are mutually exclusive"),
+                       describe_rule(rule, 0, 0));
         break;
     case RULE_COLLECTIVE:
         G_asprintf(&msg, _("Either all or none of %s must be given"),
