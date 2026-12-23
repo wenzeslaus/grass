@@ -204,6 +204,64 @@ static void append_error(const char *msg)
     st->error[st->n_errors++] = G_store(msg);
 }
 
+/*!
+   \brief Get a sentence which says what a rule demands
+
+   Names of options and flags are in angle brackets and flags have a dash.
+
+   \param rule rule to describe
+   \return newly allocated translated text
+ */
+static char *get_rule_message(const struct rule *rule)
+{
+    char *msg = NULL;
+
+    switch (rule->type) {
+    case RULE_EXCLUSIVE:
+        G_asprintf(&msg, _("Options %s are mutually exclusive"),
+                   describe_rule(rule, 0, 0));
+        break;
+    case RULE_REQUIRED:
+        G_asprintf(&msg,
+                   _("At least one of the following options is required: %s"),
+                   describe_rule(rule, 0, 0));
+        break;
+    case RULE_REQUIRES:
+        if (rule->count > 2)
+            G_asprintf(&msg, _("Option <%s> requires at least one of %s"),
+                       get_name(rule->opts[0]), describe_rule(rule, 1, 1));
+        else
+            G_asprintf(&msg, _("Option <%s> requires %s"),
+                       get_name(rule->opts[0]), describe_rule(rule, 1, 1));
+        break;
+    case RULE_REQUIRES_ALL:
+        G_asprintf(&msg, _("Option <%s> requires all of %s"),
+                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        break;
+    case RULE_EXCLUDES:
+        G_asprintf(&msg, _("Option <%s> is mutually exclusive with all of %s"),
+                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
+        break;
+    case RULE_COLLECTIVE:
+        G_asprintf(&msg, _("Either all or none of %s must be given"),
+                   describe_rule(rule, 0, 0));
+        break;
+    default:
+        G_fatal_error(_("Internal error: invalid rule type: %d"), rule->type);
+        break;
+    }
+
+    return msg;
+}
+
+static void append_rule_error(const struct rule *rule)
+{
+    char *msg = get_rule_message(rule);
+
+    append_error(msg);
+    G_free(msg);
+}
+
 /*! \brief Sets the options to be mutually exclusive.
 
    When running the module, at most one option from a set can be
@@ -224,13 +282,8 @@ void G_option_exclusive(void *first, ...)
 
 static void check_exclusive(const struct rule *rule)
 {
-    if (count_present(rule, 0) > 1) {
-        char *err;
-
-        G_asprintf(&err, _("Options %s are mutually exclusive"),
-                   describe_rule(rule, 0, 0));
-        append_error(err);
-    }
+    if (count_present(rule, 0) > 1)
+        append_rule_error(rule);
 }
 
 /*! \brief Sets the options to be required.
@@ -252,14 +305,8 @@ void G_option_required(void *first, ...)
 
 static void check_required(const struct rule *rule)
 {
-    if (count_present(rule, 0) < 1) {
-        char *err;
-
-        G_asprintf(&err,
-                   _("At least one of the following options is required: %s"),
-                   describe_rule(rule, 0, 0));
-        append_error(err);
-    }
+    if (count_present(rule, 0) < 1)
+        append_rule_error(rule);
 }
 
 /*! \brief Define a list of options from which at least one option
@@ -290,17 +337,8 @@ static void check_requires(const struct rule *rule)
 {
     if (!is_present(rule->opts[0]))
         return;
-    if (count_present(rule, 1) < 1) {
-        char *err;
-
-        if (rule->count > 2)
-            G_asprintf(&err, _("Option <%s> requires at least one of %s"),
-                       get_name(rule->opts[0]), describe_rule(rule, 1, 1));
-        else
-            G_asprintf(&err, _("Option <%s> requires %s"),
-                       get_name(rule->opts[0]), describe_rule(rule, 1, 1));
-        append_error(err);
-    }
+    if (count_present(rule, 1) < 1)
+        append_rule_error(rule);
 }
 
 /*! \brief Define additionally required options for an option.
@@ -330,13 +368,8 @@ static void check_requires_all(const struct rule *rule)
 {
     if (!is_present(rule->opts[0]))
         return;
-    if (count_present(rule, 1) < rule->count - 1) {
-        char *err;
-
-        G_asprintf(&err, _("Option <%s> requires all of %s"),
-                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
-        append_error(err);
-    }
+    if (count_present(rule, 1) < rule->count - 1)
+        append_rule_error(rule);
 }
 
 /*! \brief Exclude selected options.
@@ -361,13 +394,8 @@ static void check_excludes(const struct rule *rule)
 {
     if (!is_present(rule->opts[0]))
         return;
-    if (count_present(rule, 1) > 0) {
-        char *err;
-
-        G_asprintf(&err, _("Option <%s> is mutually exclusive with all of %s"),
-                   get_name(rule->opts[0]), describe_rule(rule, 1, 0));
-        append_error(err);
-    }
+    if (count_present(rule, 1) > 0)
+        append_rule_error(rule);
 }
 
 /*! \brief Sets the options to be collective.
@@ -392,13 +420,8 @@ static void check_collective(const struct rule *rule)
 {
     int count = count_present(rule, 0);
 
-    if (count > 0 && count < rule->count) {
-        char *err;
-
-        G_asprintf(&err, _("Either all or none of %s must be given"),
-                   describe_rule(rule, 0, 0));
-        append_error(err);
-    }
+    if (count > 0 && count < rule->count)
+        append_rule_error(rule);
 }
 
 /*! \brief Check for option rules (internal use only) */
