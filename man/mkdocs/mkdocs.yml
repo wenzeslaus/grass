@@ -78,6 +78,7 @@ extra_css:
   - grassdocs.css
 
 extra_javascript:
+  - mathjax.js
   - https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js
 
 # Plugins

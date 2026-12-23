@@ -142,6 +142,7 @@ if(NOT WITH_FHS)
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/index.md
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/keywords.md
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/grassdocs.css
+            ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/mathjax.js
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/docs/development_intro.md
             ${CMAKE_CURRENT_SOURCE_DIR}/mkdocs/docs/command_line_intro.md
             ${CMAKE_CURRENT_SOURCE_DIR}/grass_logo.svg
