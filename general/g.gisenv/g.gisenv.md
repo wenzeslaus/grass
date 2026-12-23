@@ -145,7 +145,7 @@ g.gisenv set="MEMORYMB=6000"
 Set the number of threads for parallel computing:
 
 ```sh
-# set to use 12 threads (default: 1)
+# set to use 12 threads
 g.gisenv set="NPROCS=12"
 ```
 

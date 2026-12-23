@@ -101,7 +101,7 @@ color tables for all output files (presently only on features).
 
 ## AUTHORS
 
-[Jo Wood](MAILTO:jwo@le.ac.uk) - [ASSIST's
+[Jo Wood](mailto:jwo@le.ac.uk) - [ASSIST's
 home](http://www.geog.le.ac.uk/assist/index.html)
 
 Update to FP 3/2002: L. Potrich, M. Neteler, S. Menegon (ITC-irst)

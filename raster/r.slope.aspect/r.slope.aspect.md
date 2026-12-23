@@ -29,7 +29,7 @@ is South, 270 is West, 360 is North) using [r.mapcalc](r.mapcalc.md):
 # modulus (%) can not be used with floating point aspect values
 r.mapcalc "azimuth_aspect = if(ccw_aspect == 0, 0, \
                             if(ccw_aspect < 90, 90 - ccw_aspect, \
-                            450 - ccw_aspect)))"
+                            450 - ccw_aspect))"
 ```
 
 Alternatively, the **-n** flag can be used to produce aspect as degrees

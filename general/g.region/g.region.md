@@ -388,7 +388,7 @@ Possible output:
     "ewres": 10,
     "rows": 7,
     "cols": 7,
-    "cells": 49,
+    "cells": 49
 }
 ```
 
