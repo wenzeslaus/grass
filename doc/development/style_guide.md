@@ -347,8 +347,7 @@ mogrify -resize 600x file.png
 
 Smaller images are also possible when appropriate, e.g. when a lot of images are
 included or they are something special, e.g. equations, icons or simple
-diagrams. Larger images are supported, too, see below for an optimal inclusion
-into the Markdown page.
+diagrams. Larger images are supported, too.
 
 Please **compress** PNG images with:
 
@@ -371,18 +370,38 @@ when appropriate but usually it is not!). Vector graphics should be included in
 pages as raster images (i.e. PNGs) for portability but the original format
 (preferably SVG) should be committed to the repository as well.
 
-Adding the image to the HTML page (r.viewshed example, the screenshot is shown
-with a width of 600 pixel but it is clickable in the manual page). If a larger
-image is displayed as shrunk, both **width** and **height** HTML parameters
-(values must be calculated according to the picture size!) should be set:
+Add the image with the Markdown syntax and put the caption on the next line:
 
 ```markdown
-![r.viewshed example](r_viewshed.png)  
-*Figure: Viewshed shown on shaded terrain (observer position in the
-north-east quadrant with white dot; 5m above ground)*
+![Viewshed in yellow on shaded relief with the observer as a white dot](r_viewshed.png)  
+*Viewshed for an observer 5 m above ground in the north-east part of
+the area.*
 ```
 
 _Note the 2 spaces after the image._
+
+**Alternative text** (in the square brackets) says what the image shows in
+a few words or one short sentence, at least three words, without a period at
+the end. It is for readers who do not see the image, which includes users of
+screen readers and anybody reading the page as plain text, such as AI tools.
+Name the subject and what the colors or symbols mean. Do not use only the file
+name, the tool name, or words such as example, image, or screenshot. For an icon
+of a button, use the name of the button, also when its label is next to it. The
+`alt` attribute in the `.html` file has the same text.
+
+**Caption** is a line in italics directly under the image, not above it and not
+after an empty line. It gives the context which the image does not show, such as
+what was computed, from which data, and what to notice. Do not repeat the
+alternative text in it. When several images in a row share one caption, each
+image still has its own alternative text and the caption says in which order
+the images are.
+
+Do not use the title of the image (`![text](file.png "title")`). It is shown
+only as a tooltip and the manual does not use it.
+
+Information which a reader needs to use the tool, such as a legend, the meaning
+of values, or a convention, must not be only in an image. Put it in the text
+too, for example as a list or a table.
 
 ## Best Practices
 
