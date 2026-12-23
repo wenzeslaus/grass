@@ -29,6 +29,7 @@ static void print_python_example(FILE *file, const char *python_function,
                                  const char *output_format_default,
                                  const char *indent, bool tools_api);
 static void print_python_tuple(FILE *file, const char *type, int num_items);
+static void print_python_number(FILE *file, const char *number, int num_items);
 
 void print_python_short_flag(FILE *file, const char *key, const char *label,
                              const char *description, const char *indent)
@@ -85,6 +86,26 @@ void print_python_tuple(FILE *file, const char *type, int num_items)
         fprintf(file, ", %s", type);
     }
     fprintf(file, "]");
+}
+
+/**
+ * \brief Print a number or, for a tuple option, a tuple repeating the number
+ *
+ * \param file File to print to
+ * \param number Number to print
+ * \param num_items Number of tuple items or zero if not a tuple
+ */
+void print_python_number(FILE *file, const char *number, int num_items)
+{
+    if (!num_items) {
+        fprintf(file, "%s", number);
+        return;
+    }
+    fprintf(file, "(%s", number);
+    for (int i = 1; i < num_items; i++) {
+        fprintf(file, ", %s", number);
+    }
+    fprintf(file, ")");
 }
 
 void print_python_option(FILE *file, const struct Option *opt,
@@ -279,11 +300,13 @@ void print_python_example(FILE *file, const char *python_function,
     if (tools_api) {
         char *tool_name = G_store(st->pgm_name);
         G_strchg(tool_name, '.', '_');
+        fprintf(file, "%sfrom grass.tools import Tools\n\n", indent);
         fprintf(file, "%stools = Tools()\n", indent);
         fprintf(file, "%stools.%s(", indent, tool_name);
         G_free(tool_name);
     }
     else {
+        fprintf(file, "%simport grass.script as gs\n\n", indent);
         fprintf(file, "%sgs.%s(\"%s\"", indent, python_function, st->pgm_name);
         first_parameter_printed = true;
     }
@@ -321,6 +344,7 @@ void print_python_example(FILE *file, const char *python_function,
                 }
                 fprintf(file, "%s=", opt->key);
 
+                int tuple_items = G__option_num_tuple_items(opt);
                 char *value = NULL;
                 if (opt->answer) {
                     value = G_store(opt->answer);
@@ -347,7 +371,9 @@ void print_python_example(FILE *file, const char *python_function,
                     fprintf(file, "\"%s\"", output_format_default);
                 }
                 else if (value) {
-                    if (opt->type == TYPE_INTEGER || opt->type == TYPE_DOUBLE) {
+                    // Several numbers are valid in Python only as a string.
+                    if (!strchr(value, ',') && (opt->type == TYPE_INTEGER ||
+                                                opt->type == TYPE_DOUBLE)) {
                         fprintf(file, "%s", value);
                     }
                     else {
@@ -356,10 +382,10 @@ void print_python_example(FILE *file, const char *python_function,
                 }
                 else {
                     if (opt->type == TYPE_INTEGER) {
-                        fprintf(file, "0");
+                        print_python_number(file, "0", tuple_items);
                     }
                     else if (opt->type == TYPE_DOUBLE) {
-                        fprintf(file, "0.0");
+                        print_python_number(file, "0.0", tuple_items);
                     }
                     else {
                         fprintf(file, "\"%s\"", type);
