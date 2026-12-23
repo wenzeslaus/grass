@@ -31,8 +31,8 @@ only vector maps from the current layer tree in Layer Manager are
 listed). The vector digitizer can alternatively be activated from the
 contextual menu in the Layer Manager by selecting "Start editing" on
 selected vector map in the layer tree, or directly from the Layer
-Manager toolbar ![icon](icons/edit.png). The vector digitizer also can
-also be launched from the command line as a stand-alone application
+Manager toolbar ![Edit vector maps](icons/edit.png). The vector digitizer also
+can also be launched from the command line as a stand-alone application
 *g.gui.vdigit*.
 
 ### CREATING A NEW VECTOR MAP
@@ -72,64 +72,66 @@ given threshold to the features from the background map.
 
 ![Vector Digitizer Toolbar](vdigit_toolbar.jpg)
 
-![icon](icons/point-create.png)  *Digitize new point*:
+![Digitize new point](icons/point-create.png)  *Digitize new point*:
 Add new point to vector map and optionally define its attributes
 (Ctrl+P).
 
-![icon](icons/line-create.png)  *Digitize new line*:
+![Digitize new line](icons/line-create.png)  *Digitize new line*:
 Add new line to vector map and optionally define its attributes
 (Ctrl+L).
 
-![icon](icons/boundary-create.png)  *Digitize new boundary*:
+![Digitize new boundary](icons/boundary-create.png)  *Digitize new boundary*:
 Add new boundary to vector map and optionally define its attributes
 (Ctrl+B).
 
-![icon](icons/centroid-create.png)  *Digitize new centroid*:
+![Digitize new centroid](icons/centroid-create.png)  *Digitize new centroid*:
 Add new centroid to vector map and optionally define its attributes
 (Ctrl+C).
 
-![icon](icons/polygon-create.png)  *Digitize new area*:
+![Digitize new area](icons/polygon-create.png)  *Digitize new area*:
 Add new area (closed boundary and one centroid inside) to vector map and
 optionally define its attributes (Ctrl+A).
 
-![icon](icons/vertex-move.png)  *Move vertex*:
+![Move vertex](icons/vertex-move.png)  *Move vertex*:
 Move selected vertex of linear feature. Thus shape of linear feature is
 changed (Ctrl+G).
 
-![icon](icons/vertex-create.png)  *Add vertex*:
+![Add vertex](icons/vertex-create.png)  *Add vertex*:
 Add new vertex to selected linear feature (shape not changed) (Ctrl+V).
 
-![icon](icons/vertex-delete.png)  *Remove vertex*:
+![Remove vertex](icons/vertex-delete.png)  *Remove vertex*:
 Remove selected vertex from linear feature (Ctrl+X). Thus shape of
 selected feature can be changed.
 
-![icon](icons/line-edit.png)  *Edit line/boundary*:
+![Edit line/boundary](icons/line-edit.png)  *Edit line/boundary*:
 Edit selected linear feature, add new segments or remove existing
 segments of linear feature (Ctrl+E).
 
-![icon](icons/line-move.png)  *Move feature(s)*:
+![Move feature(s)](icons/line-move.png)  *Move feature(s)*:
 Move selected vector features (Ctrl+M.) Selection can be done by mouse
 or by query.
 
-![icon](icons/line-delete.png)  *Delete feature(s)*:
+![Delete feature(s)](icons/line-delete.png)  *Delete feature(s)*:
 Delete selected vector features (point, line, centroid, or boundary)
 (Ctrl+D). Selection can be done by mouse or by query.
 
-![icon](icons/polygon-delete.png)  *Delete areas(s)*:
+![Delete area(s)](icons/polygon-delete.png)  *Delete area(s)*:
 Delete selected vector areas (Ctrl+F). Selection can be done by mouse or
 by query.
 
-![icon](icons/cats-display.png)  *Display/update categories*:
+![Display/update categories](icons/cats-display.png)
+*Display/update categories*:
 Display categories of selected vector feature (Ctrl+J). Category
 settings can be modified, new layer/category pairs added or already
 defined pairs removed.
 
-![icon](icons/attributes-display.png)  *Display/update attributes*:
+![Display/update attributes](icons/attributes-display.png)
+*Display/update attributes*:
 Display attributes of selected vector feature (based on its category
 settings) (Ctrl+K). Attributes can be also modified. Same functionality
 is accessible from Main toolbar "Query vector map (editable mode)".
 
-![icon](icons/tools.png)  *Additional tools*:
+![Additional tools](icons/tools.png)  *Additional tools*:
 
 - *Break selected lines/boundaries at intersection*:
   Split given vector line or boundary into two lines on given position
@@ -180,19 +182,19 @@ is accessible from Main toolbar "Query vector map (editable mode)".
   Assign z coordinate values to 3D vector lines in bounding box. This is
   useful for labeling contour lines.
 
-![icon](icons/undo.png)  *Undo*:
+![Undo](icons/undo.png)  *Undo*:
 Undo previous operations (Ctrl+Z).
 
-![icon](icons/redo.png)  *Redo*:
+![Redo](icons/redo.png)  *Redo*:
 Redo previous operations (Ctrl+Y).
 
-![icon](icons/settings.png)  *Settings*:
+![Settings](icons/settings.png)  *Settings*:
 Digitizer settings (Ctrl+T).
 
-![icon](icons/help.png)  *Show help*:
+![Show help](icons/help.png)  *Show help*:
 Show help page for the Digitizer (Ctrl+H).
 
-![icon](icons/quit.png)  *Quit digitizing tool*:
+![Quit digitizing tool](icons/quit.png)  *Quit digitizing tool*:
 Changes in vector map can be optionally discarded when digitizing
 session is quited (Ctrl+Q).
 

@@ -50,48 +50,49 @@ Currently supported *[ps.map](ps.map.md)* instructions:
 
 ### CARTOGRAPHIC COMPOSER TOOLBAR
 
-![icon](icons/script-save.png)  *Generate instructions file*:
+![Generate instructions file](icons/script-save.png)
+*Generate instructions file*:
 Generates and saves text file with mapping instructions.
 
-![icon](icons/script-load.png)  *Load instructions file*:
+![Load instructions file](icons/script-load.png)  *Load instructions file*:
 Load text file with mapping instructions.
 
-![icon](icons/page-settings.png)  *Page setup*:
+![Page setup](icons/page-settings.png)  *Page setup*:
 Specify paper size, margins and orientation.
 
-![icon](icons/pointer.png)  *Pointer*:
+![Pointer](icons/pointer.png)  *Pointer*:
 Select object on the paper by clicking, drag the cursor while pressing
 the left mouse button to move it or resize object (currently only map
 frame) by clicking on a small black box in its bottom right corner.
 Double click to show object properties dialog
 
-![icon](icons/pan.png)  *Pan*:
+![Pan](icons/pan.png)  *Pan*:
 Drag the pan cursor while pressing the left mouse button to move your
 view.
 
-![icon](icons/zoom-in.png)  *Zoom in*:
+![Zoom in](icons/zoom-in.png)  *Zoom in*:
 Interactive zooming with the mouse in both draft and preview mode.
 Drawing a box or just a left click with the mouse and zoom-in cursor
 causes the display to zoom in so that the area defined by the box fills
 the display.
 
-![icon](icons/zoom-out.png)  *Zoom out*:
+![Zoom out](icons/zoom-out.png)  *Zoom out*:
 Interactive zooming with the mouse in both draft and preview mode.
 Drawing a box or just a left click with the mouse and zoom-out cursor
 causes the display to zoom out so that the area displayed shrinks to
 fill the area defined by the box.
 
-![icon](icons/zoom-extent.png)  *Zoom to page*:
+![Zoom to page](icons/zoom-extent.png)  *Zoom to page*:
 Zoom to display the entire page
 
-![icon](icons/layer-add.png)  *Map frame*:
+![Map frame](icons/layer-add.png)  *Map frame*:
 Click and drag to place map frame. If map frame is already drawn, open a
 dialog to set its properties.
 
-![icon](icons/layer-raster-add.png)  *Raster map*:
+![Raster map](icons/layer-raster-add.png)  *Raster map*:
 Shows a dialog to add or change the raster map.
 
-![icon](icons/layer-vector-add.png)  *Vector map*:
+![Vector map](icons/layer-vector-add.png)  *Vector map*:
 Shows a dialog to add or change current vector maps and their
 properties:
 
@@ -147,39 +148,41 @@ Sets size, style, symbols, pattern; depends on data type:
     Available for line data. Set line width in points or take the value from
     a map table column.
 
-![icon](icons/layer-more.png)  *Add overlays*:
+![Add overlays](icons/layer-more.png)  *Add overlays*:
 Add overlays: vector labels, grid (not yet implemented)
 
-- ![icon](icons/layer-label-add.png)  *Add labels*:
+- ![Add labels](icons/layer-label-add.png)  *Add labels*:
 Add vector labels created beforehand by v.label module.
 
-![icon](icons/overlay-add.png)  *Add map elements*:
+![Add map elements](icons/overlay-add.png)  *Add map elements*:
 Add map elements: legend, scalebar, map info, text
 
-- ![icon](icons/legend-add.png)  *Add legend*:
+- ![Add legend](icons/legend-add.png)  *Add legend*:
 Add raster or vector legend or edit their properties.
 
-- ![icon](icons/map-info.png)  *Add map info*:
+- ![Add map info](icons/map-info.png)  *Add map info*:
 Add information about region, grid and scale or edit map info
 properties.
 
-- ![icon](icons/scalebar-add.png)  *Add scalebar*:
+- ![Add scalebar](icons/scalebar-add.png)  *Add scalebar*:
 Add scalebar or edit its properties.
 
-- ![icon](icons/text-add.png)  *Add text*:
+- ![Add text](icons/text-add.png)  *Add text*:
 Add text label.
 
-![icon](icons/layer-remove.png)  *Remove selected element*:
+![Remove selected element](icons/layer-remove.png)  *Remove selected element*:
 Select an object and remove it. Pressing Delete key does the same.
 
-![icon](icons/execute.png)  *Show preview*:
+![Show preview](icons/execute.png)  *Show preview*:
 Generates output and switches to Preview mode to see the result. Be
 patient, it can take a while.
 
-![icon](icons/ps-export.png)  *Generate hardcopy map output in PS*:
+![Generate hardcopy map output in PS](icons/ps-export.png)
+*Generate hardcopy map output in PS*:
 Generates hardcopy map output in PostScript/EPS file.
 
-![icon](icons/pdf-export.png)  *Generate hardcopy map output in PDF*:
+![Generate hardcopy map output in PDF](icons/pdf-export.png)
+*Generate hardcopy map output in PDF*:
 Generates hardcopy map output in PDF using ps2pdf or [Ghostscript
 gswin32c/gswin64c](https://www.ghostscript.com/releases/gsdnld.html) (OS
 MS Windows platform only).

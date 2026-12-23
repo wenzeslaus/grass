@@ -74,29 +74,29 @@ given GCP, useful with a high zoom.
 
 #### GCP Map Display Toolbar
 
-![icon](icons/show.png)  *Display map*:
+![Display map](icons/show.png)  *Display map*:
 Displays maps for source and target canvas and re-renders any layers
 that have changed since the last time the display was updated.
 
-![icon](icons/layer-redraw.png)  *Re-render map*:
+![Re-render map](icons/layer-redraw.png)  *Re-render map*:
 Re-renders both source and target canvas regardless of whether they have
 changed or not.
 
-![icon](icons/erase.png)  *Erase display*:
+![Erase display](icons/erase.png)  *Erase display*:
 Erases both source and target canvas to a white background.
 
-![icon](icons/gcp-create.png)  *Define GCP (Ground Control Points)*:
+![Define GCP](icons/gcp-create.png)  *Define GCP (Ground Control Points)*:
 On left mouse click, coordinates are defined for the currently selected
 GCP.
 
-![icon](icons/pan.png)  *Pan*:
+![Pan](icons/pan.png)  *Pan*:
 Interactive selection of a new center of view in the active display
 monitor. Drag the pan cursor while pressing the left mouse button to
 pan. Alternatively left-click on the new center. Panning changes the
 location of the region displayed but not the size of the area displayed
 or the resolution.
 
-![icon](icons/zoom-in.png)  *Zoom in*:
+![Zoom in](icons/zoom-in.png)  *Zoom in*:
 Interactive zooming with the mouse in the active map canvas (source or
 target). Drawing a box or just a left click with the mouse and zoom-in
 cursor causes the display to zoom in so that the area defined by the box
@@ -105,7 +105,7 @@ zoom-in cursor causes the display to zoom in by 30%, centered on the
 point where the mouse is clicked. Zooming changes the display region
 extents (both size and location of area displayed).
 
-![icon](icons/zoom-out.png)  *Zoom out*:
+![Zoom out](icons/zoom-out.png)  *Zoom out*:
 Interactive zooming with the mouse in the active map canvas (source or
 target). Drawing a box or just a left click with the mouse and zoom-out
 cursor causes the display to zoom out so that the area displayed shrinks
@@ -114,7 +114,7 @@ Clicking with the zoom-out cursor causes the display to zoom out by 30%,
 centered on the point where the mouse is clicked. Zooming changes the
 display region extents (both size and location of area displayed).
 
-![icon](icons/zoom-more.png)  *Adjust display zoom*:
+![Adjust display zoom](icons/zoom-more.png)  *Adjust display zoom*:
 Source and target display are adjusted by using the current GCPs for
 coordinate transformation:  
   
@@ -132,15 +132,16 @@ active map canvas for *Return to previous zoom* or *Zoom to extent of
 currently displayed map*. Alternatively, move the mouse over the map
 canvas to be used as active canvas.
 
-![icon](icons/zoom-last.png)  *Return to previous zoom*:
+![Return to previous zoom](icons/zoom-last.png)  *Return to previous zoom*:
 Returns to the previous zoom extent. Up to 10 levels of zoom back are
 maintained.
 
-![icon](icons/zoom-extent.png)  *Zoom to extent of currently displayed map*:
+![Zoom to extent of currently displayed map](icons/zoom-extent.png)
+*Zoom to extent of currently displayed map*:
 Zoom to the extent of the currently displayed map in the active map
 canvas (source or target).
 
-![icon](icons/settings.png)  *Settings*:
+![Settings](icons/settings.png)  *Settings*:
 Shows a settings dialog for GCP management and display:  
   
 - *Symbology*:
@@ -201,35 +202,36 @@ project when georectifying.
 Change the extension for output map names when doing the actual
 georectification.
 
-![icon](icons/help.png)  *Show Help*:
+![Show Help](icons/help.png)  *Show Help*:
 Show help page for the GCP Manager.
 
-![icon](icons/quit.png)  *Quit*:
+![Quit](icons/quit.png)  *Quit*:
 Quit the GCP Manager.
 
 #### Toolbar for the GCP list
 
-![icon](icons/gcp-save.png)  *Save GCPs to POINTS file*:
+![Save GCPs to POINTS file](icons/gcp-save.png)  *Save GCPs to POINTS file*:
 The current list of GCPs is saved to the imagery group's POINTS file and
 to a backup copy.
 
-![icon](icons/gcp-add.png)  *Add new GCP*:
+![Add new GCP](icons/gcp-add.png)  *Add new GCP*:
 Adds a new Ground Control Point to the list and selects it for editing.
 
-![icon](icons/gcp-delete.png)  *Delete selected GCP*:
+![Delete selected GCP](icons/gcp-delete.png)  *Delete selected GCP*:
 Deletes the currently selected GCP from the list.
 
-![icon](icons/gcp-remove.png)  *Clear selected GCP*:
+![Clear selected GCP](icons/gcp-remove.png)  *Clear selected GCP*:
 Resets all coordinates of the currently selected GCP to 0 (zero).
 
-![icon](icons/reload.png)  *Reload GCPs from POINTS file*:
+![Reload GCPs from POINTS file](icons/reload.png)
+*Reload GCPs from POINTS file*:
 Reloads GCPs from the imagery group's POINTS file.
 
-![icon](icons/gcp-rms.png)  *Recalculate RMS error*:
+![Recalculate RMS error](icons/gcp-rms.png)  *Recalculate RMS error*:
 Recalculates forward and backward RMS error for all GCP marked for use
 (activated checkbox in first row).
 
-![icon](icons/georectify.png)  *Georectify*:
+![Georectify](icons/georectify.png)  *Georectify*:
 Uses *[i.rectify](i.rectify.md)* to georectify all images in the source
 imagery group.
 
