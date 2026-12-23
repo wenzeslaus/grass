@@ -286,9 +286,9 @@ and CI-enforced [linter rules](https://github.com/markdownlint/markdownlint/blob
 
 The documentation site also publishes each page as Markdown
 (`r.slope.aspect.md` next to `r.slope.aspect.html`) and lists the pages
-in `llms.txt`. Tool pages are included automatically. However, a new
-page which is not a tool page (such as a guide in `doc/`) needs to be
-added to one of the `llmstxt` sections in `man/mkdocs/mkdocs.yml`.
+in `llms.txt` automatically. However, a new page which is not a tool
+page (such as a guide in `doc/`) needs to be added to one of the
+`llmstxt` sections in `man/mkdocs/mkdocs.yml`.
 
 More notes on markup:
 
