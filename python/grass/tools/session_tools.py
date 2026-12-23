@@ -103,7 +103,8 @@ class Tools:
     """Use GRASS tools through function calls (experimental)
 
     GRASS tools (modules) can be executed as methods of this class.
-    This API is experimental in version 8.5 and is expected to be stable in version 8.6.
+
+    .. versionadded:: 8.5
 
     The tools can be used in an active GRASS session (this skipped when writing
     a GRASS tool):
