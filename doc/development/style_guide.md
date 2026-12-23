@@ -284,6 +284,12 @@ Note that Markdown is converted to HTML using [Zensical](https://zensical.org/).
 See also [Markdown in Zensical](https://zensical.org/docs/authoring/markdown/)
 and CI-enforced [linter rules](https://github.com/markdownlint/markdownlint/blob/main/docs/RULES.md).
 
+The documentation site also publishes each page as Markdown
+(`r.slope.aspect.md` next to `r.slope.aspect.html`) and lists the pages
+in `llms.txt`. A new page which is not a tool page (such as a guide in
+`doc/`) needs to be added to one of the `llmstxt` sections in
+`man/mkdocs/mkdocs.yml`.
+
 More notes on markup:
 
 - Tool names (i.e., v.category) should be emphasized like `*v.category*`.

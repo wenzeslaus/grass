@@ -40,7 +40,8 @@ for other platforms you may have to install some of them.
   installed with GRASS: See `man/mkdocs/requirements.txt`. When Zensical is
   not available, GRASS is built and installed without the site. To build
   without the site when Zensical is available, use `--without-docs-site`
-  with Autotools or `-DWITH_DOCS_SITE=OFF` with CMake.
+  with Autotools or `-DWITH_DOCS_SITE=OFF` with CMake. The Markdown
+  version of the pages and `llms.txt` need Zensical 0.1.3 or newer.
 
 ## Optional packages
 

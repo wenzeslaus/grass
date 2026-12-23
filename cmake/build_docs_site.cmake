@@ -7,6 +7,7 @@ SPDX-FileCopyrightText: 2026 GRASS Development Team
 SPDX-License-Identifier: GPL-2.0-or-later
 
 PARAMS:     DOCS_DIR
+            PYTHON
             ZENSICAL
 #]]
 
@@ -19,3 +20,8 @@ if(NOT status EQUAL 0)
     file(REMOVE_RECURSE "${DOCS_DIR}/site")
     message(FATAL_ERROR "Building the documentation site failed")
 endif()
+# The site is usable without this step, so the status is not checked.
+execute_process(
+    COMMAND "${PYTHON}" scripts/llms_postprocess.py
+    WORKING_DIRECTORY "${DOCS_DIR}"
+)

@@ -83,6 +83,128 @@ extra_javascript:
 # Plugins
 plugins:
   - search
+  # Markdown version of each page (page.md next to page.html) and the llms.txt
+  # index for AI agents and other tools. Every page must be in one section to
+  # have a Markdown version. After the build, scripts/llms_postprocess.py
+  # checks that and adds descriptions from the page front matter.
+  - llmstxt:
+      markdown_description: >-
+        GRASS is a geospatial processing engine for raster, vector, 3D raster,
+        imagery, and temporal data. Every page of this documentation is also
+        available as Markdown, with .md instead of .html in the page URL. Tool
+        pages start with the generated interface (command line and Python)
+        followed by the description, notes, and examples. The reference of
+        the Python library is in libpython/ as HTML only.
+      # A base URL without a scheme gives links relative to the page (not
+      # documented by Zensical, checked with 0.1.7). Deployments set the URL of
+      # the published version.
+      base_url: !ENV [GRASS_DOCS_LLMS_BASE_URL, "."]
+      preprocess: scripts/llms_preprocess.py
+      sections:
+        Getting started and interfaces:
+          - index.md: What GRASS is and where to start
+          - interfaces_overview.md: Overview of the command line, Python, Jupyter, and graphical interfaces
+          - command_line_intro.md: How to run GRASS tools from a shell
+          - grass.md
+          - variables.md
+          - python_intro.md: How to use GRASS from Python
+          - jupyter_intro.md: How to use GRASS in Jupyter notebooks
+          - migration_to_grass_tools_python_api.md: How to move from grass.script to grass.tools
+          - helptext.md
+        Key concepts:
+          - grass_projects.md
+          - rasterintro.md
+          - raster3dintro.md
+          - vectorintro.md
+          - vectorascii.md
+          - lrs.md
+          - databaseintro.md
+          - sql.md
+          # Database driver pages, which depend on the build configuration.
+          - grass-*.md
+          - imageryintro.md
+          - temporalintro.md
+          - displaydrivers.md
+          - cairodriver.md
+          - htmldriver.md
+          - pngdriver.md
+          - psdriver.md
+          - projectionintro.md
+          - performance_large_data.md: How to process large data and use parallel tools
+          - grass_database.md
+        General tools:
+          - general.md: List of general tools with one-line descriptions
+          - g.*.md
+        Raster tools:
+          - raster.md: List of raster tools with one-line descriptions
+          - r.*.md
+        3D raster tools:
+          - raster3d.md: List of 3D raster tools with one-line descriptions
+          - r3.*.md
+        Vector tools:
+          - vector.md: List of vector tools with one-line descriptions
+          - v.*.md
+        Database tools:
+          - database.md: List of database tools with one-line descriptions
+          - db.*.md
+        Imagery tools:
+          - imagery.md: List of imagery tools with one-line descriptions
+          - i.*.md
+        Temporal tools:
+          - temporal.md: List of temporal tools with one-line descriptions
+          - t.*.md
+        Display tools:
+          - display.md: List of display tools with one-line descriptions
+          - d.*.md
+        PostScript tools:
+          - postscript.md: List of PostScript tools with one-line descriptions
+          - ps.*.md
+        Miscellaneous tools:
+          - miscellaneous.md: List of miscellaneous tools with one-line descriptions
+          - m.*.md
+        Graphical user interface:
+          - wxGUI.md: Overview of the graphical user interface
+          - wxGUI.*.md
+          # These have the same title as another page. An entry after the
+          # pattern sets the description, but not the order.
+          - wxGUI.iclass.md: Text of g.gui.iclass.md without the tool interface
+          - wxGUI.image2target.md: Text of g.gui.image2target.md without the tool interface
+          - wxGUI.photo2image.md: Text of g.gui.photo2image.md without the tool interface
+          - wxGUI.rlisetup.md: Text of g.gui.rlisetup.md without the tool interface
+          - wxGUI.jupyter.md: Jupyter notebooks in the graphical user interface
+          - wxpyimgview.md
+          - ximgview.md
+        Development:
+          - development_intro.md: How to contribute to GRASS
+          - building_with_cmake.md
+          - github_guide.md
+          - style_guide.md
+          - testing.md
+          - investigating_history.md
+          - parser_standard_options.md: Standard options of the tool parser
+          - test.*.md
+        # Added to the published site by the documentation workflow.
+        Addon tools:
+          - addons/*.md
+        Optional:
+          - full_index.md: All tools in one table
+          - keywords.md: Index of keywords, the lists are only in the HTML page
+          - topics.md: List of topics
+          - topic_*.md
+          - graphical_index.md
+          - general_graphical.md: General tools as a gallery of images
+          - raster_graphical.md: Raster tools as a gallery of images
+          - raster3d_graphical.md: 3D raster tools as a gallery of images
+          - vector_graphical.md: Vector tools as a gallery of images
+          - database_graphical.md: Database tools as a gallery of images
+          - imagery_graphical.md: Imagery tools as a gallery of images
+          - temporal_graphical.md: Temporal tools as a gallery of images
+          - display_graphical.md: Display tools as a gallery of images
+          - postscript_graphical.md: PostScript tools as a gallery of images
+          - miscellaneous_graphical.md: Miscellaneous tools as a gallery of images
+          - guimodules_graphical.md: g.gui.* tools as a gallery of images
+          - wxGUI_graphical.md: wxGUI components as a gallery of images
+          - manual_gallery.md
   - glightbox:
       # Images in the graphical indexes are links to the tool pages.
       skip_classes:
@@ -108,6 +230,10 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.tasklist
+  # The language class lets the Markdown version of the pages keep the
+  # language of code blocks.
+  - pymdownx.highlight:
+      pygments_lang_class: true
   - pymdownx.snippets
   - pymdownx.magiclink
   - attr_list
