@@ -4,13 +4,13 @@
 """Test r3.support"""
 
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 import grass.script as gs
 import grass.script.array as garray
-from grass.exceptions import CalledModuleError
 from grass.tools import Tools
 
 
@@ -87,12 +87,18 @@ def test_history(session, volume, tmp_path):
     assert saved.read_text() == replacement.read_text()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=CalledModuleError,
-    reason="The 3D raster is opened as a 2D raster which does not exist",
-)
 def test_categories(session, volume):
-    """Category table is copied from another map"""
+    """Category table is copied from another 3D raster
+
+    The table is written and read as a file because no tool sets or prints
+    categories of 3D rasters.
+    """
     write_array("source", volume, session)
+    gisenv = gs.gisenv(env=session.env)
+    maps = Path(gisenv["GISDBASE"], gisenv["LOCATION_NAME"], gisenv["MAPSET"], "grid3")
+    categories = "# 2 categories\nTitle\n\n0.00 0.00 0.00 0.00\n1:low\n2:high\n"
+    (maps / "source" / "cats").write_text(categories)
     Tools(session=session).r3_support(map="volume", raster="source")
+    copied = (maps / "volume" / "cats").read_text().splitlines()
+    assert "Title" in copied
+    assert copied[-2:] == ["1:low", "2:high"]
