@@ -596,3 +596,36 @@ void G__describe_option_rules_xml(FILE *fp)
     }
     fprintf(fp, "\t</rules>\n");
 }
+
+/*! \brief Describe option rules in Markdown format (internal use only)
+
+   Prints a section with a list of the rules, or nothing if there are none.
+   The text is the same as in the error messages for violated rules, with
+   the names in bold.
+
+   \param fp file where to print the Markdown text
+ */
+void G__describe_option_rules_md(FILE *fp)
+{
+    size_t i;
+
+    if (!rules.count)
+        return;
+
+    fprintf(fp, "\n### %s\n\n", _("Parameter rules"));
+    for (i = 0; i < rules.count; i++) {
+        char *msg = get_rule_message(&((const struct rule *)rules.data)[i]);
+        const char *p;
+
+        fprintf(fp, "- ");
+        for (p = msg; *p; p++) {
+            /* Angle brackets are used only around names. */
+            if (*p == '<' || *p == '>')
+                fprintf(fp, "**");
+            else
+                fputc(*p, fp);
+        }
+        fprintf(fp, "\n");
+        G_free(msg);
+    }
+}

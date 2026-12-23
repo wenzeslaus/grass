@@ -93,4 +93,7 @@ void G__usage_markdown(void)
     G__md_print_python_long_version(stdout, tab_indent, true);
     fprintf(stdout, "\n=== \"Python (grass.script)\"\n\n");
     G__md_print_python_long_version(stdout, tab_indent, false);
+
+    /* The rules apply to all interfaces, so they are not in the tabs. */
+    G__describe_option_rules_md(stdout);
 }
