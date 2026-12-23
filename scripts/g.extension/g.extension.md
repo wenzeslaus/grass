@@ -313,9 +313,12 @@ g.extension r.example url=/local/directory/r.example/
 
 ## REQUIREMENTS
 
-In order to clone source code repositories, the *git* command line tool
-is required. The installation of single AddOns is most efficient with
-versions of git that support so called *sparse checkout*, which was
+In order to clone source code repositories and to install AddOns from
+remote archives, the *git* command line tool is required (AddOns in a
+local directory or a local ZIP or tar archive are installed without it
+unless an AddOn from a remote source was installed into the same
+directory before). The installation of single AddOns is most efficient
+with versions of git that support so called *sparse checkout*, which was
 introduced with version 2.25. With older versions of git, the entire
 AddOns repository will be downloaded. On UNIX like systems, installation
 is done with the *make* command line tool, or with *cmake* when GRASS

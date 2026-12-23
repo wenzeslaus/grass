@@ -608,12 +608,19 @@ def etree_fromurl(url):
     return ET.fromstring(file_.read())
 
 
-def check_progs():
-    """Check if the programs for building addons from source are available
+def check_progs(git=True, build=True):
+    """Check if the programs for getting and building addons are available
 
     A compiler is not checked because addons without C or C++ code need none.
+
+    :param git: check for git
+    :param build: check for the program which builds addons from source
     """
-    progs = ["cmake", "git"] if RuntimePaths().is_cmake_build else [MAKE, "git"]
+    progs = []
+    if build:
+        progs.append("cmake" if RuntimePaths().is_cmake_build else MAKE)
+    if git:
+        progs.append("git")
     for prog in progs:
         if not gs.find_program(prog, "--help"):
             gs.fatal(_("'%s' required. Please install '%s' first.") % (prog, prog))
@@ -2945,10 +2952,6 @@ def get_addons_paths(gg_addons_base_dir):
 
 
 def main():
-    # check dependencies
-    if not flags["a"] and sys.platform != "win32":
-        check_progs()
-
     original_url = options["url"]
     branch = options["branch"]
 
@@ -2980,6 +2983,9 @@ def main():
         source, url = resolve_source_code(
             name="dummy", url=original_url, branch=branch, fork=flags["o"]
         )
+        if sys.platform != "win32":
+            # The branch of the official repository is looked up with git.
+            check_progs(git=source in {"official", "official_fork"}, build=False)
         xmlurl = resolve_xmlurl_prefix(original_url, source=source)
         list_available_extensions(xmlurl)
         return 0
@@ -3004,16 +3010,21 @@ def main():
         if sys.platform == "win32":
             install_extension(url=original_url)
         else:
-            if original_url == "" or flags["o"]:
-                # Query GitHub API only if extension will be downloaded
-                # from official GRASS addons repository
-                get_addons_paths(gg_addons_base_dir=options["prefix"])
             source, url = resolve_source_code(
                 name=options["extension"],
                 url=original_url,
                 branch=branch,
                 fork=flags["o"],
             )
+            # Git fetches the official repository and its forks. For other
+            # remote sources, the manual page build uses it.
+            check_progs(
+                git=source not in {"dir", "zip", *extract_tar.supported_formats}
+            )
+            if original_url == "" or flags["o"]:
+                # Query GitHub API only if extension will be downloaded
+                # from official GRASS addons repository
+                get_addons_paths(gg_addons_base_dir=options["prefix"])
             xmlurl = resolve_xmlurl_prefix(original_url, source=source)
             install_extension(source=source, url=url, xmlurl=xmlurl, branch=branch)
     else:  # remove
