@@ -3,17 +3,18 @@
 *r.li.cwed* (contrast weighted edge density) calculates the edge density
 between patch types specified:
 
-![rlicwed formula](rlicwed_formula.png)
+$$
+\mathrm{CWED} = \frac{\sum_{k=1}^{m} e_{ik} \cdot d_{ik}}{\mathrm{Area}} (10000)
+$$
 
 with:
 
-- **k**: attribute
-- **m**: number of non-null attributes in the sampling area
-- **e_ik**: total
-  length of edge in landscape between patch types i and k
-- **d_ik**:
-  dissimilarity (edge contrast weight) between patch types i and k
-- **Area**: total landscape area
+- $k$: attribute
+- $m$: number of non-null attributes in the sampling area
+- $e_{ik}$: total length of edge in landscape between patch types $i$ and $k$
+- $d_{ik}$: dissimilarity (edge contrast weight) between patch types $i$ and
+  $k$
+- $\mathrm{Area}$: total landscape area
 
 The input file contains a row for each couple of patch type that we want
 to consider in the calculation. Each row must be saved using this

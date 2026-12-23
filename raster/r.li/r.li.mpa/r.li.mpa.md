@@ -1,14 +1,18 @@
 ## DESCRIPTION
 
 *r.li.mpa* (mean pixel attribute) calculates the average value of the
-attribute of all the non-null cells in the sampling area as:  
-![rlimpa formula](rlimpa_formula.png)  
-with:  
+attribute of all the non-null cells in the sampling area as:
 
-- *i*: attribute
-- *m*: number of non-null attributes in the sampling area
-- *w_i*: number of cells of attribute *i*
-- *size*: size of sampling area (in cells)
+$$
+\mathrm{MPA} = \frac{\sum_{i=1}^{m} w_i \cdot i}{\mathrm{size}}
+$$
+
+with:
+
+- $i$: attribute
+- $m$: number of non-null attributes in the sampling area
+- $w_i$: number of cells of attribute $i$
+- $\mathrm{size}$: size of sampling area (in cells)
 
 ## NOTES
 

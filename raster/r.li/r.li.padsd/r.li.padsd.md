@@ -1,13 +1,20 @@
 ## DESCRIPTION
 
 *r.li.padsd* calculates the standard deviation of patch area sizes in
-hectares as:  
-![r.li.padsd formula](rlipadsd_formula.png)  
-with:  
+hectares as:
 
-- *MPS*: mean patch area size
-- *a_i*: area of patch *i*
-- *N_patch*: number of patches
+$$
+\mathrm{PADsd} = \sqrt{
+\frac{\sum_{i=1}^{N_{\mathrm{patch}}} (a_i - \mathrm{MPS})^2}
+{N_{\mathrm{patch}}}
+}
+$$
+
+with:
+
+- $\mathrm{MPS}$: mean patch area size
+- $a_i$: area of patch $i$
+- $N_{\mathrm{patch}}$: number of patches
 
 This index is calculated using a 4 neighbour algorithm, diagonal cells
 are ignored when tracing a patch.

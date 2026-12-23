@@ -1,10 +1,14 @@
 ## DESCRIPTION
 
-*r.li.richness* calculates the "richness diversity index" as:  
-![r.li.richness formula](r_li_richness_formula.png)  
+*r.li.richness* calculates the "richness diversity index" as:
+
+$$
+\mathrm{Richness} = m
+$$
+
 with:
 
-- **m**: number of different patch types
+- $m$: number of different patch types
 
 ## NOTES
 

@@ -2,11 +2,13 @@
 
 <em>r.li.padcv</em> calculates the coefficient of variation of patch
 area sizes in hectares as:<br>
-<img src="rlipadcv_formula1.png" alt="r.li.padcv formula"> <br>
+<img src="rlipadcv_formula1.png"
+ alt="\mathrm{PADcv} = \frac{\mathrm{SD}}{\mathrm{MPS}} (100)"> <br>
 with:<br>
 <ul>
  <li><b>SD</b>: standard deviation of patch area size
-  <img src="rlipadcv_formula2.png">  </li>
+  <img src="rlipadcv_formula2.png"
+ alt="\mathrm{SD} = \sqrt{\frac{\sum_{i=1}^{N_{\mathrm{patch}}} (a_i - \mathrm{MPS})^2}{N_{\mathrm{patch}}}}">  </li>
   <li><b>MPS</b>: mean patch area size </li>
   <li><b>a<small><small>i</small></small></b>: area of patch i</li>
   <li><b>N<small>patch</small></b>: number of patches</li>

@@ -1,12 +1,16 @@
 ## DESCRIPTION
 
-*r.li.simpson* calculates the "Simpson's diversity index" as:  
-![r.li.simpson formula](r_li_simpson_formula.png)  
+*r.li.simpson* calculates the "Simpson's diversity index" as:
+
+$$
+\mathrm{SI} = 1 - \sum_{i=1}^{m} p_i^2
+$$
+
 with:
 
-- *i*: patch type
-- *m*: number of different patch types
-- *p_i*: proportional abundance of patch type *i*
+- $i$: patch type
+- $m$: number of different patch types
+- $p_i$: proportional abundance of patch type $i$
 
 ## NOTES
 
