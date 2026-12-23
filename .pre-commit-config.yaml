@@ -51,6 +51,9 @@ repos:
       - id: check-xml
       - id: destroyed-symlinks
       - id: detect-private-key
+      - id: file-contents-sorter
+        args: [--unique]
+        files: ^utils/image_alt_text_allowlist\.txt$
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
     rev: v0.17.7
@@ -133,6 +136,24 @@ repos:
           \xc2\xad|\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa0-\xa4\xa6-\xa9]|\xef\xbb\xbf
         types: [text]
         exclude: ^locale/po/
+      - id: check-image-alt-text
+        name: check alternative text of images
+        description: >-
+          Reject images in the pages of the manual with an alternative text
+          which does not say what is shown (empty, file name, tool name,
+          generic word, repeated caption, fewer than three words). Images
+          from before the check are in utils/image_alt_text_allowlist.txt.
+          Entries which are not needed anymore are removed.
+        language: python
+        entry: python utils/check_image_alt_text.py --remove-stale
+        # The script modifies one file for all pages.
+        require_serial: true
+        files: |
+          (?x)^(
+                db|display|doc|general|gui|imagery|lib|man|misc|ps|raster|
+                raster3d|scripts|temporal|vector|visualization
+          )/.*\.md$
+        exclude: (^|/)README[^/]*$|/(tests?|test_suite|testsuite)/
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.3
     hooks:
