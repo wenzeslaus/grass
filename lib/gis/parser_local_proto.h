@@ -49,7 +49,11 @@ struct state {
 
 extern struct state *st;
 
-#define MD_NEWLINE "  "
+#define MD_NEWLINE     "  "
+/* Indentation of text in a list item. */
+#define MD_ITEM_INDENT "  "
+/* Indentation of a nested list. Python-Markdown needs four spaces. */
+#define MD_LIST_INDENT "    "
 
 /* functions which are used by several parser functions in different files */
 
@@ -64,6 +68,8 @@ void G__md_print_python_short_version(FILE *file, const char *indent,
 void G__md_print_cli_long_version(FILE *file, const char *indent);
 void G__md_print_python_long_version(FILE *file, const char *indent,
                                      bool tools_api);
+void G__md_print_line_break(FILE *file, const char *indent);
+void G__md_print_text(FILE *file, const char *text, const char *indent);
 void G__md_print_escaped(FILE *f, const char *str, const char *indent);
 void G__md_print_escaped_for_options(FILE *f, const char *str);
 int G__option_num_tuple_items(const struct Option *opt);

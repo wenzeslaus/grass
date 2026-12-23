@@ -27,24 +27,16 @@ static void print_cli_example(FILE *file, const char *indent);
 void print_cli_flag(FILE *file, const char *key, const char *label,
                     const char *description, const char *indent)
 {
-    fprintf(file, "%s**", indent);
+    char *text_indent = NULL;
+    G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+
+    fprintf(file, "%s- **", indent);
     if (strlen(key) > 1)
         fprintf(file, "-");
     fprintf(file, "-%s**", key);
-    fprintf(file, MD_NEWLINE);
-    fprintf(file, "\n");
-    if (label != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, label, indent);
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-    }
-    if (description != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, description, indent);
-    }
+    G__md_print_text(file, label, text_indent);
+    G__md_print_text(file, description, text_indent);
+    G_free(text_indent);
 }
 
 void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
@@ -68,7 +60,14 @@ void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
             type = "string";
             break;
         }
-    fprintf(file, "%s**%s**=", indent, opt->key);
+    char *text_indent = NULL;
+    G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+    char *value_indent = NULL;
+    G_asprintf(&value_indent, "%s" MD_LIST_INDENT, indent);
+    char *value_text_indent = NULL;
+    G_asprintf(&value_text_indent, "%s" MD_ITEM_INDENT, value_indent);
+
+    fprintf(file, "%s- **%s**=", indent, opt->key);
     fprintf(file, "*%s*", type);
     if (opt->multiple) {
         fprintf(file, " [,");
@@ -78,41 +77,21 @@ void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
     if (opt->required) {
         fprintf(file, " **[required]**");
     }
-    fprintf(file, MD_NEWLINE);
-    fprintf(file, "\n");
-    if (opt->label) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, opt->label, indent);
-    }
-    if (opt->description) {
-        if (opt->label) {
-            fprintf(file, MD_NEWLINE);
-            fprintf(file, "\n");
-        }
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, opt->description, indent);
-    }
+    G__md_print_text(file, opt->label, text_indent);
+    G__md_print_text(file, opt->description, text_indent);
 
     if (opt->options) {
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
+        G__md_print_line_break(file, text_indent);
         fprintf(file, "%s: *", _("Allowed values"));
         G__md_print_escaped_for_options(file, opt->options);
         fprintf(file, "*");
     }
 
     if (opt->def && opt->def[0] != '\0') {
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
+        G__md_print_line_break(file, text_indent);
         fprintf(file, "%s:", _("Default"));
         fprintf(file, " *");
-        G__md_print_escaped(file, opt->def, indent);
+        G__md_print_escaped(file, opt->def, text_indent);
         fprintf(file, "*");
     }
 
@@ -121,9 +100,7 @@ void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
 
         while (opt->opts[i]) {
             if (opt->descs[i]) {
-                fprintf(file, MD_NEWLINE);
-                fprintf(file, "\n");
-                fprintf(file, "%s", indent);
+                fprintf(file, "\n%s- ", value_indent);
                 char *thumbnails = NULL;
                 if (opt->gisprompt) {
                     if (strcmp(opt->gisprompt, "old,colortable,colortable") ==
@@ -137,23 +114,21 @@ void print_cli_option(FILE *file, const struct Option *opt, const char *indent)
                         thumbnails = "northarrows";
 
                     if (thumbnails) {
-                        G__md_print_escaped(file, "\t\t", indent);
                         fprintf(file, "![%s](%s/%s.png) ", opt->opts[i],
                                 thumbnails, opt->opts[i]);
                     }
-                    else {
-                        G__md_print_escaped(file, "\t\t", indent);
-                    }
                 }
-                G__md_print_escaped(file, "\t", indent);
                 fprintf(file, "**");
-                G__md_print_escaped(file, opt->opts[i], indent);
+                G__md_print_escaped(file, opt->opts[i], value_text_indent);
                 fprintf(file, "**: ");
-                G__md_print_escaped(file, opt->descs[i], indent);
+                G__md_print_escaped(file, opt->descs[i], value_text_indent);
             }
             i++;
         }
     }
+    G_free(text_indent);
+    G_free(value_indent);
+    G_free(value_text_indent);
 }
 
 /**
@@ -366,7 +341,6 @@ void G__md_print_cli_long_version(FILE *file, const char *indent)
         while (opt != NULL) {
             print_cli_option(file, opt, indent);
             opt = opt->next_opt;
-            fprintf(file, MD_NEWLINE);
             fprintf(file, "\n");
         }
     }
@@ -377,7 +351,6 @@ void G__md_print_cli_long_version(FILE *file, const char *indent)
         while (st->n_flags && flag != NULL) {
             print_cli_flag(file, &flag->key, flag->label, flag->description,
                            indent);
-            fprintf(file, MD_NEWLINE);
             fprintf(file, "\n");
             flag = flag->next_flag;
         }
@@ -385,22 +358,17 @@ void G__md_print_cli_long_version(FILE *file, const char *indent)
             print_cli_flag(file, "overwrite", NULL,
                            _("Allow output files to overwrite existing files"),
                            indent);
-            fprintf(file, MD_NEWLINE);
             fprintf(file, "\n");
         }
     }
     // Pre-defined long flags
     print_cli_flag(file, "help", NULL, _("Print usage summary"), indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_cli_flag(file, "verbose", NULL, _("Verbose module output"), indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_cli_flag(file, "quiet", NULL, _("Quiet module output"), indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_cli_flag(file, "qq", NULL, _("Very quiet module output"), indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_cli_flag(file, "ui", NULL, _("Force launching GUI dialog"), indent);
     fprintf(file, "\n");

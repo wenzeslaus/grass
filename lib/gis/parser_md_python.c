@@ -65,49 +65,28 @@ void print_python_key(FILE *file, const char *key)
 void print_python_short_flag(FILE *file, const char *key, const char *label,
                              const char *description, const char *indent)
 {
-    fprintf(file, "%s", indent);
-    G__md_print_escaped(file, "\t", indent);
-    fprintf(file, "**%s**", key);
-    fprintf(file, MD_NEWLINE);
-    fprintf(file, "\n");
-    if (label != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t\t", indent);
-        G__md_print_escaped(file, label, indent);
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-    }
-    if (description != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t\t", indent);
-        G__md_print_escaped(file, description, indent);
-    }
+    char *text_indent = NULL;
+    G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+
+    fprintf(file, "%s- **%s**", indent, key);
+    G__md_print_text(file, label, text_indent);
+    G__md_print_text(file, description, text_indent);
+    G_free(text_indent);
 }
 
 void print_python_long_flag(FILE *file, const char *key, const char *label,
                             const char *description, const char *indent)
 {
-    fprintf(file, "%s**%s** : bool, *optional*", indent, key);
-    fprintf(file, MD_NEWLINE);
-    fprintf(file, "\n");
-    if (label != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, label, indent);
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-    }
-    if (description != NULL) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, description, indent);
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-    }
-    fprintf(file, "%s", indent);
-    G__md_print_escaped(file, "\t", indent);
+    char *text_indent = NULL;
+    G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+
+    fprintf(file, "%s- **%s** : bool, *optional*", indent, key);
+    G__md_print_text(file, label, text_indent);
+    G__md_print_text(file, description, text_indent);
+    G__md_print_line_break(file, text_indent);
     const char *flag_default = "*None*";
     fprintf(file, "Default: %s", flag_default);
+    G_free(text_indent);
 }
 
 void print_python_tuple(FILE *file, const char *type, int num_items)
@@ -181,7 +160,14 @@ void print_python_option(FILE *file, const struct Option *opt,
         }
     }
 
-    fprintf(file, "%s**", indent);
+    char *text_indent = NULL;
+    G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+    char *value_indent = NULL;
+    G_asprintf(&value_indent, "%s" MD_LIST_INDENT, indent);
+    char *value_text_indent = NULL;
+    G_asprintf(&value_text_indent, "%s" MD_ITEM_INDENT, value_indent);
+
+    fprintf(file, "%s- **", indent);
     print_python_key(file, opt->key);
     fprintf(file, "** : ");
     int tuple_items = G__option_num_tuple_items(opt);
@@ -220,27 +206,10 @@ void print_python_option(FILE *file, const struct Option *opt,
         fprintf(file, ", *optional*");
     }
 
-    fprintf(file, MD_NEWLINE);
-    fprintf(file, "\n");
-    if (opt->label) {
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, opt->label, indent);
-    }
-    if (opt->description) {
-        if (opt->label) {
-            fprintf(file, MD_NEWLINE);
-            fprintf(file, "\n");
-        }
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        G__md_print_escaped(file, opt->description, indent);
-    }
+    G__md_print_text(file, opt->label, text_indent);
+    G__md_print_text(file, opt->description, text_indent);
     if (opt->gisprompt || opt->key_desc) {
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
+        G__md_print_line_break(file, text_indent);
         fprintf(file, "%s: ", _("Used as"));
     }
     if (opt->gisprompt) {
@@ -262,12 +231,17 @@ void print_python_option(FILE *file, const struct Option *opt,
     }
 
     if (opt->options) {
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
+        G__md_print_line_break(file, text_indent);
         fprintf(file, "%s: *", _("Allowed values"));
         G__md_print_escaped_for_options(file, opt->options);
+        fprintf(file, "*");
+    }
+
+    if (opt->def && opt->def[0] != '\0') {
+        G__md_print_line_break(file, text_indent);
+        fprintf(file, "%s:", _("Default"));
+        fprintf(file, " *");
+        G__md_print_escaped(file, opt->def, text_indent);
         fprintf(file, "*");
     }
 
@@ -276,9 +250,7 @@ void print_python_option(FILE *file, const struct Option *opt,
 
         while (opt->opts[i]) {
             if (opt->descs[i]) {
-                fprintf(file, MD_NEWLINE);
-                fprintf(file, "\n");
-                fprintf(file, "%s", indent);
+                fprintf(file, "\n%s- ", value_indent);
                 char *thumbnails = NULL;
                 if (opt->gisprompt) {
                     if (strcmp(opt->gisprompt, "old,colortable,colortable") ==
@@ -292,34 +264,21 @@ void print_python_option(FILE *file, const struct Option *opt,
                         thumbnails = "northarrows";
 
                     if (thumbnails) {
-                        G__md_print_escaped(file, "\t\t", indent);
                         fprintf(file, "![%s](%s/%s.png) ", opt->opts[i],
                                 thumbnails, opt->opts[i]);
                     }
-                    else {
-                        G__md_print_escaped(file, "\t\t", indent);
-                    }
                 }
-                G__md_print_escaped(file, "\t", indent);
                 fprintf(file, "**");
-                G__md_print_escaped(file, opt->opts[i], indent);
+                G__md_print_escaped(file, opt->opts[i], value_text_indent);
                 fprintf(file, "**: ");
-                G__md_print_escaped(file, opt->descs[i], indent);
+                G__md_print_escaped(file, opt->descs[i], value_text_indent);
             }
             i++;
         }
     }
-
-    if (opt->def && opt->def[0] != '\0') {
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
-        fprintf(file, "%s:", _("Default"));
-        fprintf(file, " *");
-        G__md_print_escaped(file, opt->def, indent);
-        fprintf(file, "*");
-    }
+    G_free(text_indent);
+    G_free(value_indent);
+    G_free(value_text_indent);
 }
 
 void print_python_example(FILE *file, const char *python_function,
@@ -576,18 +535,18 @@ void G__md_print_python_long_version(FILE *file, const char *indent,
         while (opt != NULL) {
             print_python_option(file, opt, indent, tools_api);
             opt = opt->next_opt;
-            fprintf(file, MD_NEWLINE);
             fprintf(file, "\n");
         }
     }
 
     // Short (one-letter) flags and tool-specific long flags
     if (st->n_flags) {
-        fprintf(file, "%s**flags** : str, *optional*", indent);
-        fprintf(file, MD_NEWLINE);
-        fprintf(file, "\n");
-        fprintf(file, "%s", indent);
-        G__md_print_escaped(file, "\t", indent);
+        char *text_indent = NULL;
+        G_asprintf(&text_indent, "%s" MD_ITEM_INDENT, indent);
+        char *flag_indent = NULL;
+        G_asprintf(&flag_indent, "%s" MD_LIST_INDENT, indent);
+        fprintf(file, "%s- **flags** : str, *optional*", indent);
+        G__md_print_line_break(file, text_indent);
         fprintf(file, "Allowed values: ");
         flag = &st->first_flag;
         while (st->n_flags && flag != NULL) {
@@ -596,36 +555,32 @@ void G__md_print_python_long_version(FILE *file, const char *indent,
             if (flag != NULL)
                 fprintf(file, ", ");
         }
-        fprintf(file, MD_NEWLINE);
         fprintf(file, "\n");
         flag = &st->first_flag;
         while (st->n_flags && flag != NULL) {
             print_python_short_flag(file, &flag->key, flag->label,
-                                    flag->description, indent);
-            fprintf(file, MD_NEWLINE);
+                                    flag->description, flag_indent);
             fprintf(file, "\n");
             flag = flag->next_flag;
         }
+        G_free(text_indent);
+        G_free(flag_indent);
     }
     if (new_prompt) {
         print_python_long_flag(
             file, "overwrite", NULL,
             _("Allow output files to overwrite existing files"), indent);
-        fprintf(file, MD_NEWLINE);
         fprintf(file, "\n");
     }
     // Pre-defined long flags
     print_python_long_flag(file, "verbose", NULL, _("Verbose module output"),
                            indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_python_long_flag(file, "quiet", NULL, _("Quiet module output"),
                            indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
     print_python_long_flag(file, "superquiet", NULL,
                            _("Very quiet module output"), indent);
-    fprintf(file, MD_NEWLINE);
     fprintf(file, "\n");
 
     if (!tools_api)

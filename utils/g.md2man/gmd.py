@@ -8,8 +8,7 @@ groff by ggroff.Formatter (shared with g.html2man).
 
 Beyond standard Markdown, the parser handles the MkDocs constructs that
 appear in the generated documentation: YAML front matter, content tabs
-(=== "Title"), admonitions (!!! type "Title"), and the &nbsp;-indented
-parameter lists produced by --md-description. Tabs are returned as
+(=== "Title"), and admonitions (!!! type "Title"). Tabs are returned as
 ("tabs", [], [("tab", [("title", ...)], body), ...]) nodes so the caller
 can decide which tabs to keep.
 """
@@ -30,7 +29,6 @@ LIST_ITEM_RE = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 TABLE_ROW_RE = re.compile(r"^\s*\|")
 TABLE_SEP_RE = re.compile(r"^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$")
 BLOCKQUOTE_RE = re.compile(r"^\s*>\s?")
-NBSP_RUN_RE = re.compile(r"^(?:&nbsp;)+")
 FRONT_MATTER_KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 
 # Only these names trigger HTML parsing, so that non-HTML angle-bracket
@@ -574,8 +572,6 @@ def parse_paragraph(lines, i):
     while i < len(lines) and not is_block_start(lines, i):
         block.append(lines[i])
         i += 1
-    if any(NBSP_RUN_RE.match(line) for line in block):
-        return build_definition_list(block), i
     text = "\n".join(block)
     if HTML_TAG_RE.search(CODE_SPAN_RE.sub("", text)):
         # A paragraph containing inline HTML is handed to the HTML parser as
@@ -593,24 +589,6 @@ def parse_paragraph(lines, i):
             return build_paragraph(block), i
         return ("p", [], parser.data), i
     return build_paragraph(block), i
-
-
-def build_definition_list(block):
-    """Build a definition list from a &nbsp;-indented parameter list.
-
-    The generated parameter documentation uses lines of the form
-    **name**=*type* followed by &nbsp;-indented description lines. Mapping
-    them to dt/dd produces the same .IP hanging indents as the previous
-    HTML-based man pages.
-    """
-    body = []
-    for line in block:
-        match = NBSP_RUN_RE.match(line)
-        if match:
-            body.append(("dd", [], parse_inline(line[match.end() :].rstrip())))
-        else:
-            body.append(("dt", [], parse_inline(line.rstrip())))
-    return ("dl", [], body)
 
 
 def build_paragraph(block):
