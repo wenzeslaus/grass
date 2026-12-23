@@ -40,6 +40,7 @@ extern "C" {
 #include "lidar.h"
 #include "projection.h"
 #include "filters.h"
+#include "vector_mask.h"
 }
 
 #ifdef HAVE_LONG_LONG_INT
@@ -207,6 +208,20 @@ int main(int argc, char *argv[])
                                "If not specified, all points are imported.");
     class_opt->guisection = _("Selection");
 
+    Option *vector_mask_opt = G_define_standard_option(G_OPT_V_INPUT);
+    vector_mask_opt->key = "mask";
+    vector_mask_opt->required = NO;
+    vector_mask_opt->label = _("Areas where to import points");
+    vector_mask_opt->description =
+        _("Name of vector map with areas where the points should be imported");
+    vector_mask_opt->guisection = _("Selection");
+
+    Option *vector_mask_field_opt = G_define_standard_option(G_OPT_V_FIELD_ALL);
+    vector_mask_field_opt->key = "mask_layer";
+    vector_mask_field_opt->label =
+        _("Layer number or name for mask option ('-1' for all layers)");
+    vector_mask_field_opt->guisection = _("Selection");
+
     Flag *reproject_flag = G_define_flag();
     reproject_flag->key = 'w';
     reproject_flag->label =
@@ -251,9 +266,15 @@ int main(int argc, char *argv[])
     region_flag->guisection = _("Selection");
     region_flag->description = _("Limit import to the current region");
 
+    Flag *invert_mask_flag = G_define_flag();
+    invert_mask_flag->key = 'u';
+    invert_mask_flag->description = _("Invert mask when selecting points");
+    invert_mask_flag->guisection = _("Selection");
+
     G_option_exclusive(spatial_opt, region_flag, NULL);
     G_option_exclusive(reproject_flag, over_flag, NULL);
     G_option_exclusive(nocats_flag, id_layer_opt, NULL);
+    G_option_requires(invert_mask_flag, vector_mask_opt, NULL);
     G_option_requires(return_layer_opt, id_layer_opt, nocats_flag, NULL);
     G_option_requires(class_layer_opt, id_layer_opt, nocats_flag, NULL);
     G_option_requires(rgb_layer_opt, id_layer_opt, nocats_flag, NULL);
@@ -324,6 +345,16 @@ int main(int argc, char *argv[])
     struct ClassFilter class_filter;
     bool use_class_filter =
         class_filter_create_from_strings(&class_filter, class_opt->answers);
+    struct VectorMask vector_mask;
+    bool use_vector_mask = vector_mask_opt->answer != nullptr;
+    if (use_vector_mask) {
+        // With overwrite, the mask would be replaced while it is being read.
+        Vect_check_input_output_name(vector_mask_opt->answer, out_opt->answer,
+                                     G_FATAL_EXIT);
+        vector_mask_init(&vector_mask, vector_mask_opt->answer,
+                         vector_mask_field_opt->answer,
+                         invert_mask_flag->answer);
+    }
 
     pdal::StageFactory factory;
     std::string pdal_read_driver = factory.inferReaderDriver(in_opt->answer);
@@ -500,7 +531,8 @@ int main(int argc, char *argv[])
     // two or more stages.
     auto cb = [=, &cat, &n_outside, &zrange_filtered, &n_filtered,
                &n_class_filtered, &class_filter, &return_filter_struct,
-               &output_vector, &layers](pdal::PointRef &point) -> bool {
+               &vector_mask, &output_vector,
+               &layers](pdal::PointRef &point) -> bool {
         // TODO: avoid duplication of reading the attributes here and when
         // writing if needed
         double x = point.getFieldAs<double>(pdal::Dimension::Id::X);
@@ -538,6 +570,8 @@ int main(int argc, char *argv[])
                 return false;
             }
         }
+        if (use_vector_mask && vector_mask_is_out(&vector_mask, x, y))
+            return false;
         pdal_point_to_grass(&output_vector, points, cats, point, &layers, cat,
                             dim_to_use_as_z);
         if (layers.id_layer) {
@@ -551,6 +585,9 @@ int main(int argc, char *argv[])
     // set the callback and run the actual processing
     stream_filter.setCallback(cb);
     stream_filter.execute(point_table);
+
+    if (use_vector_mask)
+        vector_mask_destroy(&vector_mask);
 
     // not building topology by default
     Vect_close(&output_vector);

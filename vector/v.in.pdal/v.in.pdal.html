@@ -9,6 +9,7 @@
 <li>Z coordinates filter</li>
 <li>return filter</li>
 <li>class filter</li>
+<li>vector mask (areas in a vector map)</li>
 </ul>
 
 <h2>NOTES</h2>
@@ -25,6 +26,21 @@ in the project's CRS. Use it when the file has no CRS metadata or when the
 metadata is known to be wrong; without it, the import of a file without CRS
 metadata fails.
 
+<p>
+The <b>mask</b> option limits the import to points inside the areas of a
+vector map (the Z coordinate is not used). With the <b>-u</b> flag, only
+points outside of the areas are imported. The flag inverts only the mask,
+not the other filters. The mask is applied after the points are
+reprojected to the project's CRS.
+
+<p>
+All areas with a centroid are used by default. With <b>mask_layer</b>, only
+areas with a category in the given layer are used. An area without a
+centroid, such as a hole in another area, is not part of the mask. Points
+exactly on the outer boundary of an area are inside, and points exactly on
+the boundary of a hole are outside. The vector map needs to have topology
+(see <em><a href="v.build.html">v.build</a></em>).
+
 <h2>EXAMPLES</h2>
 
 Import only XYZ coordinates of points, limit the import to the
@@ -32,6 +48,13 @@ current computational region. The points are reprojected to the
 project's CRS if the CRS of the input differs:
 <div class="code"><pre>
 v.in.pdal input=points.las output=points -c -r
+</pre></div>
+
+<p>
+Import only points of class 2 (ground) which are outside of areas in the
+vector map <em>buildings</em>:
+<div class="code"><pre>
+v.in.pdal input=points.las output=ground class_filter=2 mask=buildings -u
 </pre></div>
 
 <h2>REFERENCES</h2>
