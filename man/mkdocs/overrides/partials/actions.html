@@ -9,13 +9,19 @@
     {% if "content.action.edit" in features %}
         <a href="{{ edit_url }}" title="{{ lang.t('action.edit') }}" class="md-content__button md-icon">
             {% set icon = config.theme.icon.edit or "material/file-edit-outline" %}
-            {% include ".icons/" ~ icon ~ ".svg" %}
+            <span aria-hidden="true">
+                {% include ".icons/" ~ icon ~ ".svg" %}
+            </span>
+            <span class="md-visually-hidden">{{ lang.t('action.edit') }}</span>
         </a>
     {% endif %}
     {% if "content.action.view" in features %}
         <a href="{{ edit_url | replace('/edit/', '/tree/') }}" title="{{ lang.t('action.view') }}" class="md-content__button md-icon">
             {% set icon = config.theme.icon.view or "material/file-eye-outline" %}
-            {% include ".icons/" ~ icon ~ ".svg" %}
+            <span aria-hidden="true">
+                {% include ".icons/" ~ icon ~ ".svg" %}
+            </span>
+            <span class="md-visually-hidden">{{ lang.t('action.view') }}</span>
         </a>
     {% endif %}
 {% endif %}
