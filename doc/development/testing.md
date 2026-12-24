@@ -184,6 +184,30 @@ environment. Mark such a test so it is run on its own:
 def test_something_which_changes_the_environment(xy_dataset_session): ...
 ```
 
+### Detailed tests
+
+The CI runs all tests without the `detailed` marker for every pull request
+on all platforms, so these tests need to stay few and fast. They cover the
+main behavior of each feature, tested once. Tests which go further, such as
+the same check for every value of an option or every number of threads, get
+the `detailed` marker, for the whole file or for one test. A test which is the
+only one reaching some part of the code stays without the marker.
+
+```python
+pytestmark = pytest.mark.detailed
+
+
+@pytest.mark.detailed
+def test_every_compression_with_every_format(xy_dataset_session): ...
+```
+
+The CI runs detailed tests in a pull request only when the pull request
+changes files of the tool or library the tests belong to (or code next to it
+shared by several tools), and it runs all of them every night. Locally,
+_pytest_ runs detailed tests like any other tests, so running the tests of the
+tool you are working on includes them. To run only what the CI runs for every
+pull request, use `-m "not detailed"`.
+
 ### Tests of the wxPython GUI
 
 The GUI modules can be imported only with a GRASS session in the global

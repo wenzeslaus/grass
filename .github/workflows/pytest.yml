@@ -7,14 +7,22 @@ on:
       - main
       - releasebranch_*
   pull_request:
+  workflow_dispatch:
+  schedule:
+    # At 02:17 (UTC) every day.
+    # See https://crontab.guru/#17_2_*_*_*
+    - cron: "17 2 * * *"
 
 permissions: {}
 
 jobs:
   pytest:
+    # Scheduled runs in forks would only repeat the runs of the main repository.
+    if: github.event_name != 'schedule' || github.repository == 'OSGeo/grass'
     concurrency:
       group: >-
-        ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}-${{
+        ${{ github.workflow }}-${{ github.event_name }}-${{
+        github.event_name == 'pull_request' && github.head_ref || github.sha }}-${{
         matrix.os }}-${{ matrix.config }}-${{ matrix.python-version }}
       cancel-in-progress: true
 
@@ -39,6 +47,9 @@ jobs:
       FORCE_COLOR: 1 # for software including pip: https://force-color.org/
       CLICOLOR_FORCE: 1 # for other software including ninja: https://bixense.com/clicolors/
       PYTHONWARNINGS: always
+      # Scheduled and manually started runs include the tests marked as
+      # detailed, which the other runs leave out.
+      ALL_TESTS: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
       # renovate: datasource=pypi depName=wxPython
       WXPYTHON_VERSION: "4.3.2"
 
@@ -46,6 +57,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit of a pull request and its first parent, which is
+          # the base branch, are needed to list the files the pull request changes.
+          fetch-depth: 2
       - name: Set up Python
         id: setup_python
         background: true
@@ -133,12 +147,18 @@ jobs:
           export LD_LIBRARY_PATH
           export INITIAL_GISBASE
           export INITIAL_PWD
+          marker_args=()
+          if [ "${ALL_TESTS}" = "true" ]; then
+            # The last -m option replaces the one from the file.
+            marker_args=(-m "not needs_solo_run and not needs_wx_app")
+          fi
           pytest \
             @.github/workflows/pytest_args_ci.txt \
             @.github/workflows/pytest_args_cov.txt \
             @.github/workflows/pytest_args_parallel.txt \
             --junitxml=pytest.xdist.junit.xml \
-            -k 'not testsuite'
+            -k 'not testsuite' \
+            "${marker_args[@]}"
         env:
           OMP_NUM_THREADS: 1
 
@@ -152,12 +172,59 @@ jobs:
           export LD_LIBRARY_PATH
           export INITIAL_GISBASE
           export INITIAL_PWD
+          marker_args=()
+          if [ "${ALL_TESTS}" = "true" ]; then
+            # The last -m option replaces the one from the file.
+            marker_args=(-m "needs_solo_run and not needs_wx_app")
+          fi
           pytest \
             @.github/workflows/pytest_args_ci.txt \
             @.github/workflows/pytest_args_cov.txt \
             @.github/workflows/pytest_args_not_parallel.txt \
             --junitxml=pytest.needs_solo_run.junit.xml \
-            -k 'not testsuite'
+            -k 'not testsuite' \
+            "${marker_args[@]}"
+      - name: Run detailed tests of the directories changed in the pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          PYTHONPATH="$(grass --config python_path):${PYTHONPATH}"
+          LD_LIBRARY_PATH="$(grass --config path)/lib:${LD_LIBRARY_PATH}"
+          INITIAL_GISBASE="$(grass --config path)"
+          INITIAL_PWD="${PWD}"
+          export PYTHONPATH
+          export LD_LIBRARY_PATH
+          export INITIAL_GISBASE
+          export INITIAL_PWD
+          # Files are used instead of a pipe, so that a failed command fails the step.
+          git -c core.quotepath=off diff --name-only --no-renames HEAD^1 HEAD \
+            > "${RUNNER_TEMP}/changed_files.txt"
+          .github/workflows/detailed_test_paths.sh \
+            < "${RUNNER_TEMP}/changed_files.txt" > "${RUNNER_TEMP}/detailed_paths.txt"
+          mapfile -t paths < "${RUNNER_TEMP}/detailed_paths.txt"
+          if [ "${#paths[@]}" -eq 0 ]; then
+            echo "The pull request changes no directory with tests."
+            exit 0
+          fi
+          printf 'Running detailed tests in: %s\n' "${paths[@]}"
+          # Exit code 5 means that no test was selected, which is the case
+          # for directories without detailed tests.
+          pytest \
+            @.github/workflows/pytest_args_ci.txt \
+            @.github/workflows/pytest_args_cov.txt \
+            --numprocesses=auto \
+            -m "detailed and not needs_solo_run and not needs_wx_app" \
+            --junitxml=pytest.detailed.junit.xml \
+            -k 'not testsuite' \
+            "${paths[@]}" || [ "$?" -eq 5 ]
+          pytest \
+            @.github/workflows/pytest_args_ci.txt \
+            @.github/workflows/pytest_args_cov.txt \
+            -m "detailed and needs_solo_run and not needs_wx_app" \
+            --junitxml=pytest.detailed_needs_solo_run.junit.xml \
+            -k 'not testsuite' \
+            "${paths[@]}" || [ "$?" -eq 5 ]
+        env:
+          OMP_NUM_THREADS: 1
       - name: Run pytest for the tests which need the wx.App
         run: |
           PYTHONPATH="$(grass --config python_path):${PYTHONPATH}"
@@ -229,8 +296,10 @@ jobs:
           coverage combine
           coverage html
 
+      # Runs with all tests would change the coverage of a commit which the
+      # run for the push already reported.
       - name: Upload test results to Codecov
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.ALL_TESTS != 'true' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           exclude: gui
@@ -239,6 +308,7 @@ jobs:
           report_type: test_results
 
       - name: Upload coverage reports to Codecov
+        if: ${{ env.ALL_TESTS != 'true' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           verbose: true
@@ -252,3 +322,28 @@ jobs:
           name: python-codecoverage-report-${{ matrix.os }}-${{ matrix.config }}-${{ matrix.python-version }}
           path: coverage_html_report
           retention-days: 1
+
+  report-scheduled-failure:
+    name: Report failure of the scheduled run
+    needs:
+      - pytest
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-slim
+    permissions:
+      issues: write
+    steps:
+      - name: Create an issue or comment on the open one
+        run: |
+          title="Scheduled pytest run with detailed tests fails"
+          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open \
+            --search "in:title \"${title}\"" --json number --jq '.[0].number')"
+          body="The scheduled pytest run, which includes the tests marked as detailed, failed: ${RUN_URL}"
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+          else
+            gh issue create --repo "${GITHUB_REPOSITORY}" --title "${title}" \
+              --label bug --label tests --body "${body}"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

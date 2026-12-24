@@ -53,6 +53,7 @@ def total_water(depth):
     return np.sum(depth.astype(np.float64) ** (5 / 3))
 
 
+@pytest.mark.detailed
 def test_total_does_not_depend_on_nprocs(session):
     """No water is lost when walkers are processed by several threads.
 
@@ -66,6 +67,7 @@ def test_total_does_not_depend_on_nprocs(session):
     assert multiple == pytest.approx(single, rel=1e-6)
 
 
+@pytest.mark.detailed
 def test_all_walkers_move_with_nprocs(session):
     """Every walker is simulated whatever the number of threads.
 
