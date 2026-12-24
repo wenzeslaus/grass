@@ -311,12 +311,8 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
         }
 
         /* get the 4x4x4 block of the array */
-        for (d = 0; d < 4; d++)
-            for (r = 0; r < 4; r++)
-                for (c = 0; c < 4; c++)
-                    RASTER3D_ARRAY_ACCESS(&array, c, r, d) =
-                        get_cell_value(region, gradient_info->scalar_map,
-                                       minx + c, miny + r, minz + d);
+        Rast3d_get_block_window(gradient_info->scalar_map, minx, miny, minz, 4,
+                                4, 4, array.array, DCELL_TYPE);
         Rast3d_gradient_double(&array, step, &grad_x, &grad_y, &grad_z);
         grad_xyz[0] = &grad_x;
         grad_xyz[1] = &grad_y;
