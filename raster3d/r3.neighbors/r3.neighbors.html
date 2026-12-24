@@ -97,7 +97,15 @@ of the 3D raster map layer.
 <p>
 <em><b>r3.neighbors</b></em> doesn't propagate NULLs, but computes the
 aggregation over the non-NULL voxels in the neighborhood.
+
+<h3>Performance</h3>
+
 <p>
+The <b>nprocs</b> option sets the number of threads. The output does not
+depend on it. Threads speed up the computation of the values, but not the
+reading and writing of the maps, so large windows and methods which sort
+the values (median and the quantiles) gain the most, while a 3 x 3 x 3
+average gains little.
 
 <h2>SEE ALSO</h2>
 
