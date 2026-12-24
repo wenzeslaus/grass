@@ -13,6 +13,7 @@
  *
  *****************************************************************************/
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -244,6 +245,24 @@ FILE *openAscii(char *asciiFile, RASTER3D_Region *region)
 
 /*---------------------------------------------------------------------------*/
 
+/* Tell if the text of a cell is the null value. Numbers are compared as
+ * numbers, so -9999.000 is null when the null value is -9999. */
+static bool is_null_text(const char *text, const char *null_text)
+{
+    double value, null_value;
+    char *value_end, *null_end;
+
+    if (strcmp(text, null_text) == 0)
+        return true;
+
+    value = strtod(text, &value_end);
+    null_value = strtod(null_text, &null_end);
+    return value_end != text && *value_end == '\0' && null_end != null_text &&
+           *null_end == '\0' && value == null_value;
+}
+
+/*---------------------------------------------------------------------------*/
+
 void asciiToG3d(FILE *fp, RASTER3D_Region *region, int convertNull,
                 char *nullValue)
 {
@@ -302,8 +321,7 @@ void asciiToG3d(FILE *fp, RASTER3D_Region *region, int convertNull,
                 }
 
                 /* Check for null value */
-                if (convertNull &&
-                    strncmp(buff, nullValue, strlen(nullValue)) == 0) {
+                if (convertNull && is_null_text(buff, nullValue)) {
                     Rast3d_set_null_value(&value, 1, DCELL_TYPE);
                 }
                 else {

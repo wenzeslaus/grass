@@ -6,9 +6,10 @@ layer from a 3D ASCII raster input file.
 <p>The <em>tiledimension</em> parameter defines the dimension of the tiles
 used in the output file. The format is: XxYxZ
 
-<p>The <em>nv</em> parameter specifies which value to convert to NULL-value.
-If the specified value is <em>none</em>, no conversion is performed.
-Default is <em>none</em>.
+<p>The <b>null_value</b> parameter specifies which value to convert to null
+cells. Numbers can be written in a different way in the file, e.g.,
+<code>-9999.0</code> for <code>-9999</code>. If the specified value is
+<code>none</code>, no conversion is performed. Default is <code>*</code>.
 
 <h2>NOTES</h2>
 

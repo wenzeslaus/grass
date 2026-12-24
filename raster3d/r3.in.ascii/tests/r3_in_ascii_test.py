@@ -11,8 +11,7 @@ import pytest
 
 import grass.script as gs
 import grass.script.array as garray
-from grass.exceptions import CalledModuleError
-from grass.tools import Tools
+from grass.tools import ToolError, Tools
 
 SHAPE = (3, 4, 5)
 HEADER = (
@@ -49,7 +48,7 @@ def to_text(array, null="*"):
 @pytest.fixture(scope="module")
 def values():
     """Array with nulls (scope: module)"""
-    array = np.random.default_rng(1).normal(0, 100, SHAPE)
+    array = np.arange(np.prod(SHAPE), dtype=np.float64).reshape(SHAPE) + 0.5
     array[0, 1, 2] = array[2, 3, 4] = array[1, 0, 0] = np.nan
     return array
 
@@ -72,10 +71,7 @@ def test_order(session, values, order, steps, map_type):
     Tools(session=session, overwrite=True).r3_in_ascii(
         input=StringIO(text), output="imported", type=map_type
     )
-    dtype = np.float32 if map_type == "float" else np.float64
-    np.testing.assert_array_equal(
-        read_array("imported", session), values.astype(dtype).astype(np.float64)
-    )
+    np.testing.assert_array_equal(read_array("imported", session), values)
 
 
 def test_file_and_extent(session, values, tmp_path):
@@ -103,17 +99,33 @@ def test_null_value(session, values, null):
     np.testing.assert_array_equal(read_array("imported", session), values)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="Values which only start with the null value become null"
+@pytest.mark.parametrize(
+    ("null_value", "numbers"),
+    [
+        ("0", "0.5 0.25 -0.5 05"),
+        ("-9", "-99.5 -9.5 -90 -9e1"),
+        ("-9999", "-99990 -9999.5 9999 -999"),
+    ],
 )
-def test_null_value_is_compared_as_whole(session):
-    """Values which start with the text for null are not null"""
+def test_other_numbers_are_not_null(session, null_value, numbers):
+    """Numbers which only start like the null value or are close to it stay"""
     array = np.full(SHAPE, 1.0)
-    array[0, 0, :3] = [0.5, 0.25, np.nan]
+    array[0, 0, :4] = [float(number) for number in numbers.split()]
+    text = f"{numbers} {'1 ' * (np.prod(SHAPE) - 4)}"
     Tools(session=session, overwrite=True).r3_in_ascii(
-        input=StringIO(f"{HEADER}{to_text(array, null='0')}\n"),
-        output="imported",
-        null_value="0",
+        input=StringIO(f"{HEADER}{text}\n"), output="imported", null_value=null_value
+    )
+    np.testing.assert_array_equal(read_array("imported", session), array)
+
+
+@pytest.mark.parametrize("text", ["-9999", "-9999.000", "-9.999e3"])
+def test_null_value_in_other_notation(session, text):
+    """The null value is recognized when the number is written differently"""
+    array = np.full(SHAPE, 1.0)
+    array[0, 0, 0] = np.nan
+    text = f"{text} {'1 ' * (np.prod(SHAPE) - 1)}"
+    Tools(session=session, overwrite=True).r3_in_ascii(
+        input=StringIO(f"{HEADER}{text}\n"), output="imported", null_value="-9999"
     )
     np.testing.assert_array_equal(read_array("imported", session), array)
 
@@ -122,7 +134,7 @@ def test_null_value_is_compared_as_whole(session):
 def test_bad_data(session, last_value):
     """Missing and invalid values are errors"""
     text = f"{HEADER}{'1 ' * (np.prod(SHAPE) - 1)}{last_value}\n"
-    with pytest.raises(CalledModuleError, match="read failed"):
+    with pytest.raises(ToolError, match="read failed"):
         Tools(session=session, overwrite=True).r3_in_ascii(
             input=StringIO(text), output="bad"
         )
