@@ -79,7 +79,8 @@ and when it is used as a value (<code>dimension=z</code>).
 <p>
 A point with a value which is not a number is counted, but it makes
 <b>sum</b> and <b>mean</b> of its 3D cell and <b>proportional_sum</b> of the whole
-vertical column null.
+vertical column null. This applies to values as provided by PDAL which,
+for example, replaces text it cannot convert to a number with zero.
 
 <h3>Selecting points</h3>
 

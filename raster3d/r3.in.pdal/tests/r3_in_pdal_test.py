@@ -597,10 +597,22 @@ def test_unused_dimension(tools, parameters):
 
 
 def test_value_not_a_number(tools, tmp_path):
-    """Point with a value which is not a number makes the related cells null"""
-    file = tmp_path / "points.csv"
-    lines = ["X,Y,Z,Intensity", "637501,222015,101,nan", "637501,222015,103,5"]
-    file.write_text("\n".join(lines) + "\n")
+    """Point with a value which is not a number makes the related cells null
+
+    The file is binary, so the value does not depend on how PDAL parses text.
+    """
+    file = tmp_path / "points.ply"
+    header = [
+        "ply",
+        "format binary_little_endian 1.0",
+        "element vertex 2",
+        *[f"property double {name}" for name in ["x", "y", "z", "intensity"]],
+        "end_header\n",
+    ]
+    points = [(637501, 222015, 101, np.nan), (637501, 222015, 103, 5)]
+    file.write_bytes(
+        "\n".join(header).encode() + np.array(points, dtype="<f8").tobytes()
+    )
     tools.r3_in_pdal(input=file, flags="o", **{name: name for name in OUTPUTS})
     assert list(read_map(tools, "n")[:2, 0, 0]) == [1, 1]
     for name in ["sum", "mean"]:
