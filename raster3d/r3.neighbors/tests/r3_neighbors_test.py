@@ -10,7 +10,7 @@ import pytest
 
 import grass.script as gs
 import grass.script.array as garray
-from grass.tools import Tools
+from grass.tools import ToolError, Tools
 
 SHAPE = (7, 9, 11)
 QUANTILE = 0.35
@@ -173,6 +173,15 @@ def test_window_size(session, volume, window):
     )
 
 
+@pytest.mark.parametrize("window", [(0, 3, 3), (3, 3, -1)])
+def test_window_size_below_one(session, volume, window):
+    """Window sizes below 1 are an error"""
+    tools = Tools(session=session, overwrite=True)
+    tools.g_region(raster_3d="volume")
+    with pytest.raises(ToolError, match="at least 1"):
+        tools.r3_neighbors(input="volume", output="result", method="sum", window=window)
+
+
 @pytest.mark.parametrize("window", [(3, 3, 1), (3, 3, 3), (3, 3, 5)])
 def test_one_depth(session, volume, window):
     """A region with one depth does not use other depths of the map"""
@@ -182,6 +191,23 @@ def test_one_depth(session, volume, window):
     tools.r3_neighbors(input="volume", output="result", method="sum", window=window)
     np.testing.assert_array_equal(
         read_array("result", session), apply_method(volume[2:3], "sum", window)
+    )
+
+
+def test_wide_region(session):
+    """Regions with many cells in one depth are computed correctly
+
+    With this number of columns, the current size of the buffer in the tool holds
+    only some of the rows, so the tool computes the rows in several parts. The
+    values are integers, so the sums do not depend on the order.
+    """
+    array = np.random.default_rng(5).integers(0, 1000, (2, 8, 50_000)).astype(float)
+    write_array("wide", array, session)
+    tools = Tools(session=session, overwrite=True)
+    tools.r3_neighbors(input="wide", output="result", method="sum", window=(3, 3, 3))
+    windows = np.lib.stride_tricks.sliding_window_view(np.pad(array, 1), (3, 3, 3))
+    np.testing.assert_array_equal(
+        read_array("result", session), windows.sum(axis=(3, 4, 5))
     )
 
 

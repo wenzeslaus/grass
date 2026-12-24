@@ -25,12 +25,13 @@
 #include <grass/raster.h>
 #include <grass/glocale.h>
 
+/* Approximate number of cells in all depths of the input buffer. The rows of
+   the region are computed in bands which are small enough for that. */
+#define BUFFER_CELLS (3 << 18)
+
 int nx, ny, nz;             /* Number of cells in x, y and z direction */
-int x_dist, y_dist, z_dist; /* Distance of cells from the center
-                               to the edge of the moving window */
 int x_size, y_size, z_size; /* The size of the moving window in x,
                                y and z direction */
-int size;                   /* The maximum size of the value buffer */
 
 struct menu {
     stat_func *method; /* routine to compute new value */
@@ -134,52 +135,109 @@ static void set_params(void)
 
 /* ************************************************************************* */
 
-static int gather_values(RASTER3D_Map *map, DCELL *buff, int x, int y, int z)
+/* Input cells of the depths in the moving window for one band of rows.
+
+   A depth z is stored at the position z % depths, so a newly read depth
+   replaces the one which is not needed anymore. */
+struct input_buffer {
+    DCELL *cells;
+    int depths;            /* Number of depths in the buffer */
+    int first_row;         /* Row of the region which is first in the buffer */
+    size_t cells_in_depth; /* Number of cells stored for each depth */
+};
+
+static DCELL *buffer_row(const struct input_buffer *buffer, int y, int z)
 {
-    int i, j, k, l;
-    DCELL value;
+    return buffer->cells + (z % buffer->depths) * buffer->cells_in_depth +
+           (size_t)(y - buffer->first_row) * nx;
+}
 
-    int start_z = z - z_dist;
-    int start_y = y - y_dist;
-    int start_x = x - x_dist;
-    int end_z = start_z + z_size;
-    int end_y = start_y + y_size;
-    int end_x = start_x + x_size;
+/* ************************************************************************* */
 
-    if (start_z < 0)
-        start_z = 0;
+/* Get the part of the window which is inside of the region in one direction,
+   from start to the cell before end */
+static void window_range(int center, int window_size, int num_cells, int *start,
+                         int *end)
+{
+    *start = center - window_size / 2;
+    *end = *start + window_size;
 
-    if (start_y < 0)
-        start_y = 0;
+    if (*start < 0)
+        *start = 0;
 
-    if (start_x < 0)
-        start_x = 0;
+    if (*end > num_cells)
+        *end = num_cells;
+}
 
-    if (end_z > nz)
-        end_z = nz;
+/* ************************************************************************* */
 
-    if (end_y > ny)
-        end_y = ny;
+static void read_depth(RASTER3D_Map *map, const struct input_buffer *buffer,
+                       int z, int end_row)
+{
+    int x, y;
 
-    if (end_x > nx)
-        end_x = nx;
+    for (y = buffer->first_row; y < end_row; y++) {
+        DCELL *row = buffer_row(buffer, y, z);
 
-    l = 0;
+        for (x = 0; x < nx; x++)
+            row[x] = Rast3d_get_double(map, x, y, z);
+    }
+}
 
-    for (i = start_z; i < end_z; i++) {
-        for (j = start_y; j < end_y; j++) {
-            for (k = start_x; k < end_x; k++) {
-                value = (DCELL)Rast3d_get_double(map, k, j, i);
+/* ************************************************************************* */
 
-                if (Rast_is_d_null_value(&value))
-                    continue;
+/* Get the non-null values in columns from start to the one before end.
+   The result of a sum depends on the order of the values, which is by depth,
+   row, and column. */
+static int gather_values(const DCELL **rows, int num_rows, int start, int end,
+                         DCELL *values)
+{
+    int i, x;
+    int n = 0;
 
-                buff[l] = value;
-                l++;
-            }
+    for (i = 0; i < num_rows; i++) {
+        for (x = start; x < end; x++) {
+            if (Rast_is_d_null_value(&rows[i][x]))
+                continue;
+
+            values[n] = rows[i][x];
+            n++;
         }
     }
-    return l;
+    return n;
+}
+
+/* ************************************************************************* */
+
+/* Compute one row of the output.
+
+   The arrays rows and values are a work space for the rows and for the values
+   in the window. */
+static void compute_row(const struct input_buffer *buffer, int y, int z,
+                        stat_func *method_fn, const double *quantile,
+                        const DCELL **rows, DCELL *values, DCELL *result)
+{
+    int start_x, end_x, start_y, end_y, start_z, end_z;
+    int i, j, x;
+    int num_rows = 0;
+
+    window_range(z, z_size, nz, &start_z, &end_z);
+    window_range(y, y_size, ny, &start_y, &end_y);
+
+    for (i = start_z; i < end_z; i++)
+        for (j = start_y; j < end_y; j++)
+            rows[num_rows++] = buffer_row(buffer, j, i);
+
+    for (x = 0; x < nx; x++) {
+        window_range(x, x_size, nx, &start_x, &end_x);
+
+        int n = gather_values(rows, num_rows, start_x, end_x, values);
+
+        if (n > 0)
+            (*method_fn)(&result[x], values, n, quantile);
+        else
+            Rast_set_d_null_value(&result[x], 1);
+    }
 }
 
 /* ************************************************************************* */
@@ -234,13 +292,9 @@ int main(int argc, char **argv)
     y_size = atoi(param.window->answers[1]);
     z_size = atoi(param.window->answers[2]);
 
-    /* Distances in all directions */
-    x_dist = x_size / 2;
-    y_dist = y_size / 2;
-    z_dist = z_size / 2;
-
-    /* Maximum size of the buffer */
-    size = x_size * y_size * z_size;
+    if (x_size < 1 || y_size < 1 || z_size < 1)
+        G_fatal_error(_("The size of the window must be at least 1 in each "
+                        "direction"));
 
     /* Set the computation method */
     method_fn = menu[find_method(param.method->answer)].method;
@@ -269,33 +323,61 @@ int main(int argc, char **argv)
     Rast3d_autolock_on(output);
     Rast3d_unlock_all(output);
 
-    DCELL *buff = NULL, value;
+    /* The part of the window which can be inside of the region */
+    int window_rows = MIN(y_size, ny);
+    int window_depths = MIN(z_size, nz);
+    size_t rows_in_window = (size_t)window_rows * window_depths;
+    size_t cells_in_window = rows_in_window * MIN(x_size, nx);
 
-    buff = (DCELL *)calloc(size, sizeof(DCELL));
+    /* Bands need the rows of the window around them, too. With at least as
+       many rows as the window has, no row is read more than twice. */
+    int band_rows =
+        MIN(MAX(BUFFER_CELLS / window_depths / nx, window_rows), ny);
 
-    if (buff == NULL)
-        Rast3d_fatal_error(_("Unable to allocate buffer"));
+    struct input_buffer buffer;
 
-    for (z = 0; z < nz; z++) {
-        G_percent(z, nz, 1);
-        for (y = 0; y < ny; y++) {
-            for (x = 0; x < nx; x++) {
-                /* Gather values in moving window */
-                int num = gather_values(input, buff, x, y, z);
+    buffer.depths = window_depths;
+    buffer.cells_in_depth = (size_t)MIN(band_rows + window_rows - 1, ny) * nx;
+    buffer.cells =
+        G_malloc(buffer.depths * buffer.cells_in_depth * sizeof(DCELL));
 
-                /* Compute the resulting value */
-                if (num > 0)
-                    (*method_fn)(&value, buff, num, &quantile);
-                else
-                    Rast_set_d_null_value(&value, 1);
-                /* Write the value */
-                Rast3d_put_double(output, x, y, z, value);
+    const DCELL **rows = G_malloc(rows_in_window * sizeof(DCELL *));
+    DCELL *values = G_malloc(cells_in_window * sizeof(DCELL));
+    DCELL *result = G_malloc(nx * sizeof(DCELL));
+
+    int num_bands = (ny + band_rows - 1) / band_rows;
+    int band;
+
+    for (band = 0; band < num_bands; band++) {
+        int start_y = band * band_rows;
+        int end_y = MIN(start_y + band_rows, ny);
+        int num_read = 0; /* Number of depths which were read */
+        int end_row, end_z, unused;
+
+        window_range(start_y, y_size, ny, &buffer.first_row, &unused);
+        window_range(end_y - 1, y_size, ny, &unused, &end_row);
+
+        for (z = 0; z < nz; z++) {
+            G_percent((long)band * nz + z, (long)num_bands * nz, 1);
+
+            window_range(z, z_size, nz, &unused, &end_z);
+            for (; num_read < end_z; num_read++)
+                read_depth(input, &buffer, num_read, end_row);
+
+            for (y = start_y; y < end_y; y++) {
+                compute_row(&buffer, y, z, method_fn, &quantile, rows, values,
+                            result);
+                for (x = 0; x < nx; x++)
+                    Rast3d_put_double(output, x, y, z, result[x]);
             }
         }
     }
-    G_percent(z, nz, 1);
+    G_percent(1, 1, 1);
 
-    free(buff);
+    G_free(buffer.cells);
+    G_free(rows);
+    G_free(values);
+    G_free(result);
 
     if (!Rast3d_flush_all_tiles(output))
         G_fatal_error(_("Error flushing tiles"));
