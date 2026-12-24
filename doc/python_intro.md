@@ -135,9 +135,8 @@ For customization of error handling, please refer to the [documentation](https:/
     when writing a Python tool.
 
 !!! grass-tip "Pick your way to tools"
-    The API of *grass.tools* is recommended for new code, but not considered
-    stable in version 8.5. Although no major changes for *grass.tools* are
-    expected, if you require completely stable API, consider instead
+    The API of *grass.tools* is stable and recommended for new code
+    (added in version 8.5). There are also
     [other ways of accessing tools](#additional-ways-to-access-tools).
     If you want to migrate to grass.tools, check the [migration guide](migration_to_grass_tools_python_api.md).
 

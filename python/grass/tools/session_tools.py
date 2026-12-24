@@ -100,7 +100,7 @@ class ToolError(CalledModuleError):
 
 
 class Tools:
-    """Use GRASS tools through function calls (experimental)
+    """Use GRASS tools through function calls
 
     GRASS tools (modules) can be executed as methods of this class.
 
@@ -264,7 +264,8 @@ class Tools:
         If session is provided and has an env attribute, it is used to execute tools.
         If env is provided, it is used to execute tools. If both session and env are
         provided, env is used to execute tools and session is ignored.
-        However, session and env interaction may change in the future.
+        Providing both is the one case which is not settled: how session and env
+        interact may change in the future.
 
         If overwrite is provided, a an overwrite is set for all the tools.
         When overwrite is set to `False`, individual tool calls can set overwrite
