@@ -82,74 +82,59 @@ static void getParams(char **input, char **output, int *convertNull,
 
 /*---------------------------------------------------------------------------*/
 
-void convert(char *openFile, RASTER3D_Region *region, int convertNull,
-             double nullValue G_UNUSED)
+/* Set the region to the grid of the first variable in the file */
+static void get_region(v5dstruct *v5d, RASTER3D_Region *region)
 {
-    v5dstruct v5d;
-    int time, var;
-    int nrncnl, cnt;
+    /* r3.out.v5d -m writes a negative increment between columns. */
+    double res_r = fabs(v5d->ProjArgs[2]);
+    double res_c = fabs(v5d->ProjArgs[3]);
+    double res_l = fabs(v5d->VertArgs[1]);
+
+    if (v5d->VerticalSystem > 1)
+        G_fatal_error(
+            _("V5D files with unequally spaced levels are not supported"));
+    if (res_r == 0 || res_c == 0 || res_l == 0)
+        G_fatal_error(_("Resolution in the V5D file is zero"));
+
+    region->rows = v5d->Nr;
+    region->cols = v5d->Nc;
+    region->depths = v5d->Nl[0];
+    region->north = v5d->ProjArgs[0];
+    region->south = region->north - region->rows * res_r;
+    region->west = v5d->ProjArgs[1];
+    region->east = region->west + region->cols * res_c;
+    region->bottom = v5d->VertArgs[0];
+    region->top = region->bottom + region->depths * res_l;
+    Rast3d_adjust_region(region);
+}
+
+/*---------------------------------------------------------------------------*/
+
+/* Write the first variable in the first time step to the 3D raster map */
+static void convert(v5dstruct *v5d, RASTER3D_Region *region, int convertNull)
+{
     int x, y, z;
+    size_t cnt = 0;
     float value;
-    float res_r, res_c, res_l;
-    float *data1;
+    float *data = G_malloc((size_t)region->rows * region->cols *
+                           region->depths * sizeof(float));
 
-    if (!v5dOpenFile(openFile, &v5d)) {
-        printf("Error: couldn't open %s for reading\n", openFile);
-        exit(0);
-    }
+    if (!v5dReadGrid(v5d, 0, 0, data))
+        G_fatal_error(_("Unable to read grid from V5D file"));
 
-    /* Eventually change to write the time and/or vars series of 3d raster
-     * maps.. */
-    /*   for (time=0; time<v5d.NumTimes; time++) {
-
-       for (var=0; var<v5d.NumVars; var++) {
-     */
-
-    for (time = 0; time < 1; time++) {
-
-        for (var = 0; var < 1; var++) {
-
-            nrncnl = v5d.Nr * v5d.Nc * v5d.Nl[var];
-            region->rows = v5d.Nr;
-            region->cols = v5d.Nc;
-            region->depths = v5d.Nl[var];
-            region->north = v5d.ProjArgs[0];
-            res_r = v5d.ProjArgs[2];
-            res_c = v5d.ProjArgs[3];
-            res_l = v5d.VertArgs[1];
-            region->south = region->north - (double)region->rows * res_r;
-            region->west = v5d.ProjArgs[1];
-            region->east = region->west + (double)region->cols * res_c;
-            region->bottom = v5d.VertArgs[0];
-            region->top = region->bottom + (double)region->depths * res_l;
-
-            data1 = (float *)G_malloc(nrncnl * sizeof(float));
-            if (!data1)
-                G_fatal_error("Not enough memory for data1");
-
-            if (!v5dReadGrid(&v5d, time, var, data1)) {
-                printf("Error while reading grid (time=%d,var=%s)\n", time + 1,
-                       v5d.VarName[var]);
-                exit(0);
+    /* In the file, rows change fastest, from north to south */
+    for (z = 0; z < region->depths; z++) {
+        for (x = 0; x < region->cols; x++) {
+            for (y = 0; y < region->rows; y++) {
+                value = data[cnt++];
+                if (convertNull && IS_MISSING(value))
+                    Rast3d_set_null_value(&value, 1, FCELL_TYPE);
+                Rast3d_put_float(map, x, y, z, value);
             }
-            cnt = 0;
-
-            for (z = 0; z < region->depths; z++) {
-                for (y = 0; y < region->rows; y++) {
-                    for (x = 0; x < region->cols; x++) {
-                        value = data1[cnt++];
-                        if (convertNull && IS_MISSING(value))
-                            Rast3d_set_null_value(&value, 1, FCELL_TYPE);
-                        Rast3d_put_float(map, x, y, z, value);
-                    }
-                }
-            }
-
-            G_free(data1);
         }
     }
 
-    v5dCloseFile(&v5d);
+    G_free(data);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -164,6 +149,7 @@ int main(int argc, char *argv[])
         tileZ;
     RASTER3D_Region region;
     struct GModule *module;
+    v5dstruct v5d;
 
     map = NULL;
 
@@ -187,13 +173,20 @@ int main(int argc, char *argv[])
             &tileY, &tileZ))
         fatalError("main: error getting standard parameters");
 
+    if (!v5dOpenFile(input, &v5d))
+        G_fatal_error(_("Unable to open V5D file <%s>"), input);
+
     Rast3d_get_window(&region);
-    map = Rast3d_open_cell_new(output, FCELL_TYPE, RASTER3D_USE_CACHE_XY,
-                               &region);
+    get_region(&v5d, &region);
+
+    map = Rast3d_open_new_param(output, RASTER3D_TILE_SAME_AS_FILE,
+                                RASTER3D_USE_CACHE_XY, &region, type,
+                                doCompression, precision, tileX, tileY, tileZ);
     if (map == NULL)
         fatalError(_("Unable to open 3D raster map"));
 
-    convert(input, &region, convertNull, nullValue);
+    convert(&v5d, &region, convertNull);
+    v5dCloseFile(&v5d);
 
     if (!Rast3d_close(map))
         fatalError(_("Unable to close 3D raster map"));
