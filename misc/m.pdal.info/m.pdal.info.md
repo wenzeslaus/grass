@@ -93,9 +93,10 @@ The object for a file contains:
 - `scanned`: true if the tool read all points to get their number and
   extent, false if the values are as provided by PDAL for the file header
 - `crs`: null if the CRS is missing, otherwise an object with `name`,
-  `horizontal_code` (code such as `EPSG:3358`, for a compound CRS, the
-  code of its horizontal part), `wkt`, and `matches_project` (true or
-  false)
+  `horizontal_code` (authority and code such as `EPSG:3358` or
+  `ESRI:102719`, for a compound CRS, the code of its horizontal part,
+  null if the CRS does not have a code), `wkt`, and `matches_project`
+  (true or false)
 - `extent`: extent in the CRS of the file
 - `project_extent`: extent in the CRS of the project
 - `reprojected`: true if `project_extent` was obtained by reprojection

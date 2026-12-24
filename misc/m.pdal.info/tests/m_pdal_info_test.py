@@ -34,6 +34,21 @@ TEXT_EXTENT = {
     "top": 7,
     "bottom": -3,
 }
+# NAD83 / North Carolina in US survey feet with a placeholder for the authority
+# and code, which are different in EPSG and ESRI
+WKT = (
+    'PROJCS["NAD_1983_StatePlane_North_Carolina_FIPS_3200_Feet",'
+    'GEOGCS["NAD83",DATUM["North_American_Datum_1983",'
+    'SPHEROID["GRS 1980",6378137,298.257222101]],'
+    'PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],'
+    'AUTHORITY["EPSG","4269"]],'
+    'PROJECTION["Lambert_Conformal_Conic_2SP"],'
+    'PARAMETER["latitude_of_origin",33.75],PARAMETER["central_meridian",-79],'
+    'PARAMETER["standard_parallel_1",34.3333333333333],'
+    'PARAMETER["standard_parallel_2",36.1666666666667],'
+    'PARAMETER["false_easting",2000000.00261667],PARAMETER["false_northing",0],'
+    'UNIT["US survey foot",0.304800609601219]{end}]'
+)
 
 
 def assert_shell_error(session, *paths):
@@ -99,6 +114,29 @@ def test_crs_differs_from_project(session, las_6346):
     # transformations are available, but the difference is less than a meter.
     assert info["project_extent"] == pytest.approx(EXTENT_3358, abs=1)
     assert data["project_extent"] == info["project_extent"]
+
+
+@pytest.mark.parametrize(
+    ("end", "code"),
+    [
+        (',AUTHORITY["EPSG","2264"]', "EPSG:2264"),
+        (',AUTHORITY["ESRI","102719"]', "ESRI:102719"),
+        ("", None),
+    ],
+)
+def test_crs_code_authority(session, las_with_wkt, end, code):
+    """Code is reported with its authority, and only when the CRS has a code
+
+    The CRS without a code still contains a code of its geographic CRS.
+    """
+    path = las_with_wkt(WKT.format(end=end))
+    tools = Tools(session=session)
+    crs = tools.m_pdal_info(input=path, format="json").json["files"][0]["crs"]
+    assert crs["name"] == "NAD_1983_StatePlane_North_Carolina_FIPS_3200_Feet"
+    assert crs["horizontal_code"] == code
+    lines = tools.m_pdal_info(input=path).text.splitlines()
+    code_lines = [line for line in lines if line.startswith("Horizontal CRS code")]
+    assert code_lines == ([f"Horizontal CRS code: {code}"] if code else [])
 
 
 def test_project_extent_same_as_r_in_pdal(session, las_6346):

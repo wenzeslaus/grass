@@ -38,6 +38,7 @@ extern "C" {
 #include <grass/gis.h>
 #include <grass/glocale.h>
 #include <grass/gprojects.h>
+#include <ogr_srs_api.h>
 }
 
 #include "info.h"
@@ -150,6 +151,31 @@ static std::string crs_name_from_wkt(const std::string &wkt)
     if (end == std::string::npos)
         return "";
     return wkt.substr(start + 1, end - start - 1);
+}
+
+/* Get authority and code of the horizontal part of the CRS as AUTHORITY:code.
+ *
+ * GDAL is used because PDAL returns only the code, and the authority is not
+ * always EPSG. For a CRS without a code, GDAL can still identify the EPSG code
+ * in some cases, such as UTM zones. Returns an empty string if there is no
+ * code. */
+static std::string identify_horizontal_code(const pdal::SpatialReference &crs)
+{
+    std::string result;
+    OGRSpatialReferenceH srs =
+        OSRNewSpatialReference(crs.getHorizontal().c_str());
+
+    if (!srs)
+        return result;
+    /* Failure means only that nothing was added to the CRS. */
+    OSRAutoIdentifyEPSG(srs);
+    const char *authority = OSRGetAuthorityName(srs, nullptr);
+    const char *code = OSRGetAuthorityCode(srs, nullptr);
+
+    if (authority && code)
+        result = std::string(authority) + ":" + code;
+    OSRDestroySpatialReference(srs);
+    return result;
 }
 
 /* Compare the CRS with the CRS of the current project in the same way as the
@@ -309,9 +335,7 @@ FileInfo get_file_info(const std::string &path, bool scan)
         if (!crs.empty() && crs.valid()) {
             info.crs_wkt = crs.getWKT();
             info.crs_name = crs_name_from_wkt(info.crs_wkt);
-            std::string epsg = crs.identifyHorizontalEPSG();
-            if (!epsg.empty())
-                info.crs_horizontal_code = "EPSG:" + epsg;
+            info.crs_horizontal_code = identify_horizontal_code(crs);
             info.crs_match = crs_matches_project(info.crs_wkt) ? CrsMatch::Yes
                                                                : CrsMatch::No;
         }

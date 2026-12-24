@@ -18,7 +18,10 @@ import grass.script as gs
 DATA = pathlib.Path(__file__).parent / "data"
 
 # Positions of fields in the LAS file header
+GLOBAL_ENCODING_OFFSET = 6
+VERSION_MINOR_OFFSET = 25
 SOFTWARE_ID_OFFSET = 58
+HEADER_SIZE_OFFSET = 94  # Followed by offset to points and VLR count
 VLR_COUNT_OFFSET = 100
 EXTENT_OFFSET = 179  # Maximum and minimum of X, then Y, then Z
 
@@ -83,6 +86,37 @@ def las_without_crs(las_3358, tmp_path):
     return patch_file(
         las_3358, tmp_path / "no_crs.las", VLR_COUNT_OFFSET, struct.pack("<I", 0)
     )
+
+
+@pytest.fixture
+def las_with_wkt(las_3358, tmp_path):
+    """Function creating a LAS 1.4 file with the CRS given as WKT"""
+
+    def create_las(wkt):
+        content = las_3358.read_bytes()
+        points_offset = struct.unpack_from("<I", content, HEADER_SIZE_OFFSET + 2)[0]
+        # Fields added in LAS 1.3 and 1.4: start of waveform data, start and
+        # number of extended VLRs, and number of points in total and by return
+        extra_header = struct.pack("<QQIQ15Q", 0, 0, 0, 10, 10, *[0] * 14)
+        header = bytearray(content[: EXTENT_OFFSET + 6 * 8] + extra_header)
+        data = wkt.encode() + b"\0"
+        vlr = struct.pack("<H16sHH32s", 0, b"LASF_Projection", 2112, len(data), b"")
+        vlr += data
+        struct.pack_into("<H", header, GLOBAL_ENCODING_OFFSET, 0x10)  # CRS is WKT
+        struct.pack_into("<B", header, VERSION_MINOR_OFFSET, 4)
+        struct.pack_into(
+            "<HII",
+            header,
+            HEADER_SIZE_OFFSET,
+            len(header),
+            len(header) + len(vlr),
+            1,
+        )
+        path = tmp_path / "wkt.las"
+        path.write_bytes(bytes(header) + vlr + content[points_offset:])
+        return path
+
+    return create_las
 
 
 @pytest.fixture

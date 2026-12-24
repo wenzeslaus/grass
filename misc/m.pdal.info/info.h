@@ -43,7 +43,7 @@ struct FileInfo {
     bool reprojected = false;
     /* CRS strings are empty when not available. */
     std::string crs_name;
-    /* PDAL identifies code only for the horizontal part of a compound CRS. */
+    /* Authority and code (AUTHORITY:code) of the horizontal part of the CRS */
     std::string crs_horizontal_code;
     std::string crs_wkt;
     CrsMatch crs_match = CrsMatch::Unknown;

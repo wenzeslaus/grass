@@ -6,7 +6,7 @@ if(WITH_PDAL)
     build_program_in_subdir(
         m.pdal.info
         SRC_REGEX "*.cpp"
-        DEPENDS grass_gis grass_gproj grass_parson
+        DEPENDS GDAL::GDAL grass_gis grass_gproj grass_parson
         PRIMARY_DEPENDS ${PDAL}
     )
 endif()
