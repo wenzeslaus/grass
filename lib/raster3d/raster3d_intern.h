@@ -52,9 +52,15 @@ extern int
     g3d_do_compression; /* RASTER3D_NO_COMPRESSION or RASTER3D_COMPRESSION */
 extern int
     g3d_precision; /* RASTER3D_ALLOW_PRECISION or RASTER3D_NO_PRECISION */
-extern int g3d_cache_default; /* in number of tiles; 0 ==> no cache */
-extern int g3d_cache_max;     /* in bytes */
-extern int g3d_file_type;     /* FCELL_TYPE or DCELL_TYPE */
+extern int g3d_cache_default;    /* in number of tiles; 0 ==> no cache */
+extern int g3d_cache_hold_layer; /* 1 ==> default cache holds at least one
+                                    horizontal layer of tiles */
+/* Limits of the cache in bytes. g3d_cache_max is the limit for a cache which
+   holds one horizontal layer of tiles, g3d_cache_max_partial for any other
+   cache. They are the same when the limit is set by the user or tool. */
+extern int g3d_cache_max;
+extern int g3d_cache_max_partial;
+extern int g3d_file_type; /* FCELL_TYPE or DCELL_TYPE */
 extern int g3d_tile_dimension[3];
 extern void (*g3d_error_fun)(const char *);
 extern char *g3d_unit_default;        /* The unit description of the map data */

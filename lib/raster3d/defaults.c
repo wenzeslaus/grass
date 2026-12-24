@@ -10,7 +10,8 @@
 #define RASTER3D_COMPRESSION_DEFAULT     RASTER3D_COMPRESSION
 #define RASTER3D_PRECISION_DEFAULT       RASTER3D_MAX_PRECISION
 #define RASTER3D_CACHE_SIZE_DEFAULT      1000
-#define RASTER3D_CACHE_SIZE_MAX_DEFAULT  16777216
+#define RASTER3D_CACHE_SIZE_PART_DEFAULT 16777216  /* 16 MiB */
+#define RASTER3D_CACHE_SIZE_MAX_DEFAULT  314572800 /* 300 MiB */
 #define RASTER3D_FILE_TYPE_DEFAULT       DCELL_TYPE
 #define RASTER3D_TILE_X_DEFAULT          16
 #define RASTER3D_TILE_Y_DEFAULT          16
@@ -65,7 +66,9 @@ int g3d_version = RASTER3D_MAP_VERSION;
 int g3d_do_compression = RASTER3D_NO_DEFAULT;
 int g3d_precision = RASTER3D_NO_DEFAULT;
 int g3d_cache_default = RASTER3D_NO_DEFAULT;
+int g3d_cache_hold_layer = 0;
 int g3d_cache_max = RASTER3D_NO_DEFAULT;
+int g3d_cache_max_partial = RASTER3D_NO_DEFAULT;
 int g3d_file_type = RASTER3D_NO_DEFAULT;
 int g3d_tile_dimension[3] = {RASTER3D_NO_DEFAULT, RASTER3D_NO_DEFAULT,
                              RASTER3D_NO_DEFAULT};
@@ -135,6 +138,11 @@ void Rast3d_get_compression_mode(int *doCompress, int *precision)
 /*!
  * \brief set cache size
  *
+ * Sets the number of tiles in the cache of maps which are opened with
+ * RASTER3D_USE_CACHE_DEFAULT. Without this call and without the environment
+ * variable RASTER3D_DEFAULT_CACHE_SIZE, the cache has 1000 tiles or one
+ * horizontal layer of tiles of the map, whichever is more.
+ *
  *  \param nTiles
  *  \return void
  */
@@ -144,12 +152,16 @@ void Rast3d_set_cache_size(int nTiles)
         Rast3d_fatal_error("Rast3d_set_cache_size: size out of range.");
 
     g3d_cache_default = nTiles;
+    g3d_cache_hold_layer = 0;
 }
 
 /*---------------------------------------------------------------------------*/
 
 /*!
  * \brief get cache size
+ *
+ * Unless the number of tiles was set, the cache of a map can have more tiles
+ * than the returned number (see Rast3d_set_cache_size()).
  *
  *  \return int
  */
@@ -163,6 +175,11 @@ int Rast3d_get_cache_size(void)
 /*!
  * \brief Set cache limit
  *
+ * Sets the size which the cache of one map cannot exceed. Without this call
+ * and without the environment variable RASTER3D_MAX_CACHE_SIZE, the limit is
+ * the size of one horizontal layer of tiles of the map, but at least 16 MiB.
+ * For a layer larger than 300 MiB, the limit is 16 MiB.
+ *
  *  \param nBytes
  *  \return void
  */
@@ -171,13 +188,16 @@ void Rast3d_set_cache_limit(int nBytes)
     if (nBytes <= 0)
         Rast3d_fatal_error("Rast3d_set_cache_limit: size out of range.");
 
-    g3d_cache_max = nBytes;
+    g3d_cache_max = g3d_cache_max_partial = nBytes;
 }
 
 /*---------------------------------------------------------------------------*/
 
 /*!
  * \brief Get cache limit
+ *
+ * Without a limit set by the tool or user, the limit of a map can be lower
+ * than the returned number (see Rast3d_set_cache_limit()).
  *
  *  \return int
  */
@@ -348,6 +368,7 @@ void Rast3d_init_defaults(void)
 
         if (value == NULL) {
             g3d_cache_default = RASTER3D_CACHE_SIZE_DEFAULT;
+            g3d_cache_hold_layer = 1;
         }
         else {
             if (sscanf(value, "%d", &g3d_cache_default) != 1) {
@@ -366,6 +387,7 @@ void Rast3d_init_defaults(void)
 
         if (value == NULL) {
             g3d_cache_max = RASTER3D_CACHE_SIZE_MAX_DEFAULT;
+            g3d_cache_max_partial = RASTER3D_CACHE_SIZE_PART_DEFAULT;
         }
         else {
             if (sscanf(value, "%d", &g3d_cache_max) != 1) {
@@ -376,6 +398,7 @@ void Rast3d_init_defaults(void)
                 Rast3d_fatal_error("Rast3d_init_defaults: value for cache "
                                    "environment variable out of range");
             }
+            g3d_cache_max_partial = g3d_cache_max;
         }
     }
 

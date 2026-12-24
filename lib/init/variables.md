@@ -455,6 +455,23 @@ If OpenMP support is enabled this limits the number of threads. The
 default is set to the number of CPUs on the system. Setting to '1'
 effectively disables parallel processing.
 
+RASTER3D_DEFAULT_CACHE_SIZE  
+\[raster3d library\]  
+number of tiles which a tool keeps in memory for each open 3D raster
+map, unless the tool requests a specific number. The size in bytes is
+still limited as described for RASTER3D_MAX_CACHE_SIZE. When the variable
+is not set, the number is 1000 or the number of tiles in one horizontal
+layer of the map, whichever is more.
+
+RASTER3D_MAX_CACHE_SIZE  
+\[raster3d library\]  
+limit in bytes (at most 2147483647) for the tiles which a tool keeps in
+memory for each open 3D raster map. By default, the limit is the size of
+one horizontal layer of tiles of the map, but at least 16 MiB. A layer
+larger than 300 MiB is not kept as a whole and the limit is 16 MiB. Tools
+which process a map depth by depth are slower when the layer does not
+fit.
+
 TMPDIR, TEMP, TMP  
 \[Various GRASS commands and wxGUI\]  
 The default wxGUI temporary directory is chosen from a

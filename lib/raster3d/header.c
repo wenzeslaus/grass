@@ -332,8 +332,12 @@ int Rast3d__compute_cache_size(RASTER3D_Map *map, int cacheCode)
 
     if (cacheCode >= RASTER3D_NO_CACHE)
         return cacheCode;
-    if (cacheCode == RASTER3D_USE_CACHE_DEFAULT)
-        return RASTER3D_MIN(g3d_cache_default, map->nTiles);
+    if (cacheCode == RASTER3D_USE_CACHE_DEFAULT) {
+        size = g3d_cache_default;
+        if (g3d_cache_hold_layer)
+            size = RASTER3D_MAX(size, map->nxy);
+        return RASTER3D_MIN(size, map->nTiles);
+    }
 
     n = -(cacheCode / 10);
     n = RASTER3D_MAX(1, n);
@@ -357,6 +361,22 @@ int Rast3d__compute_cache_size(RASTER3D_Map *map, int cacheCode)
         Rast3d_fatal_error("Rast3d__compute_cache_size: invalid cache code");
 
     return RASTER3D_MIN(size, map->nTiles);
+}
+
+/*---------------------------------------------------------------------------*/
+
+/* Returns the largest number of tiles for the cache of the map. Memory over
+   g3d_cache_max_partial is used only for a whole layer, because a part of
+   a layer does not help tools which go depth by depth. */
+static int max_cache_size(const RASTER3D_Map *map)
+{
+    int partial = g3d_cache_max_partial / map->tileSize / map->numLengthIntern;
+    int max = g3d_cache_max / map->tileSize / map->numLengthIntern;
+
+    if (map->nxy > max)
+        return RASTER3D_MAX(1, partial);
+
+    return RASTER3D_MAX(map->nxy, partial);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -509,11 +529,9 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
         map->currentIndex = -1;
     }
     else {
-        if (!Rast3d_init_cache(
-                map, RASTER3D_MAX(
-                         1, RASTER3D_MIN(Rast3d__compute_cache_size(map, cache),
-                                         g3d_cache_max / map->tileSize /
-                                             map->numLengthIntern)))) {
+        int size = Rast3d__compute_cache_size(map, cache);
+
+        if (!Rast3d_init_cache(map, RASTER3D_MIN(size, max_cache_size(map)))) {
             Rast3d_error("Rast3d_fill_header: error in Rast3d_init_cache");
             return 0;
         }

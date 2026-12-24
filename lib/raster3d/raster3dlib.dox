@@ -18,9 +18,11 @@ and counts from the bottom to the top of the cube.
 Random reading and writing is supported until are tiles are flushed to the disk.
 In case the tiles are written to the disk, random reading is still supported.
 <P>
-The size of the tile cache in memory can be set in bytes using the environmental variable  RASTER3D_MAX_CACHE_SIZE.
-Default size is 16777216 bytes.The number of tiles hold in memory can be specified with the environmental variable
-RASTER3D_DEFAULT_CACHE_SIZE. Default is 1000.
+Each open map has its own tile cache in memory. By default, the cache can hold one
+horizontal layer of tiles of the map (all tiles at the same depth) if the layer is not
+larger than 300 MiB. The limit in bytes can be set using the environment variable
+RASTER3D_MAX_CACHE_SIZE and the number of tiles using the environment variable
+RASTER3D_DEFAULT_CACHE_SIZE. See \ref Cache_Mode for details.
 
 \image html "raster3d_layout.png" "The volume coordinate system and tile layout of the 3D Raster Library"
 
@@ -425,8 +427,16 @@ The limit is specified in bytes. It is a limit on the size of cell-data stored
 in the cache and does not include the support structure.
 
 <P>
-Default RASTER3D_CACHE_SIZE_MAX_DEFAULT. This is currently set to 16meg and can
-be changed at compilation time of the library.
+The default depends on the map. It is 16 MiB (RASTER3D_CACHE_SIZE_PART_DEFAULT),
+or the size of one horizontal layer of tiles if that is more. When the layer is
+larger than 300 MiB (RASTER3D_CACHE_SIZE_MAX_DEFAULT), the limit is 16 MiB
+because a part of the layer does not help tools which go through the map depth
+by depth. These tools need a tile again only after they used all other tiles of
+the layer. Both values can be changed at compilation time of the library.
+
+<P>
+The limit applies to each open map and to any cache size requested when the map
+is opened. There is no limit for all open maps together.
 
 <P>
 Environment variable RASTER3D_MAX_CACHE_SIZE.
@@ -448,8 +458,11 @@ mode. Any other value used at opening time will supersede the default value. A
 default value of 0 indicates that non-cache mode should be used by default.
 
 <P>
-Default RASTER3D_CACHE_SIZE_DEFAULT. This is currently set to 1000 and can be
-changed at compilation time of the library.
+Default RASTER3D_CACHE_SIZE_DEFAULT, or the number of tiles in one horizontal
+layer of the map if that is more. RASTER3D_CACHE_SIZE_DEFAULT is currently set
+to 1000 and can be changed at compilation time of the library. A number set by
+the environment variable or function below is used as it is, within the limit
+above.
 
 <P>
 Environment variable RASTER3D_DEFAULT_CACHE_SIZE.

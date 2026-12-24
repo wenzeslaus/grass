@@ -20,6 +20,15 @@ can be specified at import time with a given import module such as
 <a href="r3.in.ascii.html">r3.in.ascii</a> or the data can be retiled using
 <a href="r3.retile.html">r3.retile</a> after import or creation.
 
+<p>
+Each open 3D raster map keeps recently used tiles in memory. By default,
+this is at most 16 MiB, or one horizontal layer of tiles if the layer
+needs more, but not over 300 MiB. For a map with a larger layer, 16 MiB
+are used and processing is slower. A tool which uses several large maps,
+such as <a href="r3.mapcalc.html">r3.mapcalc</a>, needs this memory for
+each of them. The environment variable <code>RASTER3D_MAX_CACHE_SIZE</code>
+changes the limit (see <a href="variables.html">variables</a>).
+
 <div align="center" style="margin: 10px">
 <img src="raster3d_layout.png" border="0"><br>
 <i>
