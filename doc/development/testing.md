@@ -201,6 +201,25 @@ pytestmark = pytest.mark.detailed
 def test_every_compression_with_every_format(xy_dataset_session): ...
 ```
 
+When a test is repeated for several values, mark single values instead of the
+whole test. Values needed to reach all the code and values with a special
+meaning (zero, the default, a failing input) stay without the marker.
+
+```python
+@pytest.mark.parametrize(
+    "nprocs",
+    [
+        0,
+        pytest.param(1, marks=pytest.mark.detailed),
+        pytest.param(2, marks=pytest.mark.detailed),
+    ],
+)
+def test_result_with_nprocs(xy_dataset_session, nprocs): ...
+```
+
+With two `parametrize` decorators, a combination is detailed when at least one of
+its values is.
+
 The CI runs detailed tests in a pull request only when the pull request
 changes files of the tool or library the tests belong to (or code next to it
 shared by several tools), and it runs all of them every night. Locally,

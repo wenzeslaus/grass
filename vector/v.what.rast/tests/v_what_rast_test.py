@@ -69,7 +69,11 @@ def test_points_on_south_and_east_edge_are_sampled(session_with_points, cat):
     assert sampled_values(tools)[cat] == EXPECTED[cat]
 
 
-@pytest.mark.parametrize("cat", [1, 2, 6, 7], ids=["nw", "se", "west", "north"])
+@pytest.mark.parametrize(
+    "cat",
+    [1, pytest.param(2, marks=pytest.mark.detailed), 6, 7],
+    ids=["nw", "se", "west", "north"],
+)
 def test_points_inside_region_are_sampled(session_with_points, cat):
     """Interior points and the northern and western edges are sampled."""
     tools = Tools(session=session_with_points)

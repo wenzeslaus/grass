@@ -27,12 +27,27 @@ def detect_occurrence(session, option, start, end, **options):
     return [row["max"] for row in data]
 
 
-@pytest.mark.parametrize("option", ["minimum", "maximum"])
 @pytest.mark.parametrize(
-    ("start", "end"),
+    ("start", "end", "option"),
     [
-        pytest.param("2001-01-01", "2001-01-02", id="equal"),
-        pytest.param("2000-12-31", "2001-01-01 12:00:00", id="overlapped"),
+        pytest.param("2001-01-01", "2001-01-02", "maximum", id="equal-maximum"),
+        pytest.param(
+            "2000-12-31", "2001-01-01 12:00:00", "minimum", id="overlapped-minimum"
+        ),
+        pytest.param(
+            "2001-01-01",
+            "2001-01-02",
+            "minimum",
+            id="equal-minimum",
+            marks=pytest.mark.detailed,
+        ),
+        pytest.param(
+            "2000-12-31",
+            "2001-01-01 12:00:00",
+            "maximum",
+            id="overlapped-maximum",
+            marks=pytest.mark.detailed,
+        ),
     ],
 )
 def test_limit_map_by_relation(session_with_strds, option, start, end):

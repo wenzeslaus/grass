@@ -213,9 +213,9 @@ class FakeProcess:
     "exitcodes",
     [
         [1, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 1],
+        pytest.param([0, 0, 0, 0, 0, 1], marks=pytest.mark.detailed),
         # Failures with a different sign must not cancel each other out.
-        [1, -1, 0, 0, 0, 0],
+        pytest.param([1, -1, 0, 0, 0, 0], marks=pytest.mark.detailed),
         [0, 0, 0, 0, 1, -1],
         [0, 0, 0, 0, 0, -9],
     ],

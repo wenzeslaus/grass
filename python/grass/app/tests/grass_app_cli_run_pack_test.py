@@ -28,7 +28,9 @@ def test_run_with_crs_as_pack_as_input(pack_raster_file4x5_rows):
     )  # because we don't set the computational region
 
 
-@pytest.mark.parametrize("epsg_code", [3358, 4326])
+@pytest.mark.parametrize(
+    "epsg_code", [3358, pytest.param(4326, marks=pytest.mark.detailed)]
+)
 @pytest.mark.parametrize("extension", [".grass_raster", ".grr", ".rpack"])
 def test_run_with_crs_as_pack_as_output(tmp_path, epsg_code, extension):
     """Check outputting pack with different CRSs and extensions"""

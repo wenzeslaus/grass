@@ -10,7 +10,7 @@ def cell_values(tools, name):
     return set(tools.r_stats(input=name, flags="1").text.split())
 
 
-@pytest.mark.parametrize("nprocs", [1, 4])
+@pytest.mark.parametrize("nprocs", [1, pytest.param(4, marks=pytest.mark.detailed)])
 @pytest.mark.parametrize(
     "expression",
     [
@@ -57,7 +57,7 @@ def test_zero_in_some_cells(session_in_mapset, operator, nprocs):
     assert stats["n"] == 24
 
 
-@pytest.mark.parametrize("nprocs", [1, 4])
+@pytest.mark.parametrize("nprocs", [1, pytest.param(4, marks=pytest.mark.detailed)])
 @pytest.mark.parametrize(
     ("expression", "expected"),
     [

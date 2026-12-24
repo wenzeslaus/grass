@@ -80,7 +80,13 @@ def test_yaml(space_time_vector_dataset):
 
 @pytest.mark.parametrize(
     ("separator", "delimiter"),
-    [(None, ","), (",", ","), (";", ";"), ("tab", "\t"), ("pipe", "|")],
+    [
+        (None, ","),
+        pytest.param(",", ",", marks=pytest.mark.detailed),
+        (";", ";"),
+        ("tab", "\t"),
+        pytest.param("pipe", "|", marks=pytest.mark.detailed),
+    ],
 )
 def test_csv(space_time_vector_dataset, separator, delimiter):
     """Check CSV can be parsed with different separators"""
