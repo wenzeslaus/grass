@@ -268,6 +268,8 @@ void Rast3d_get_block_nocache(RASTER3D_Map *, int, int, int, int, int, int,
                               void *, int);
 void Rast3d_get_block(RASTER3D_Map *, int, int, int, int, int, int, void *,
                       int);
+void Rast3d_get_block_window(RASTER3D_Map *, int, int, int, int, int, int,
+                             void *, int);
 
 /* header.c */
 int Rast3d_read_header(RASTER3D_Map *, int *, int *, double *, double *,

@@ -129,10 +129,38 @@ static void write_map(const char *name, const struct map_type *map_type,
         G_fatal_error("Unable to close <%s>", name);
 }
 
+/* Expected result of Rast3d_get_block() */
+static double region_value(RASTER3D_Map *map, int x, int y, int z, int type)
+{
+    double value = cell_value(x, y, z, Rast3d_mask_is_on(map));
+
+    if (Rast3d_file_type_map(map) == FCELL_TYPE || type == FCELL_TYPE)
+        value = (float)value;
+    return value;
+}
+
+/* Expected result of Rast3d_get_block_window() */
+static double window_value(RASTER3D_Map *map, int x, int y, int z, int type)
+{
+    double buffer, value;
+
+    if (x < 0 || y < 0 || z < 0 || x >= map->window.cols ||
+        y >= map->window.rows || z >= map->window.depths) {
+        Rast_set_d_null_value(&value, 1);
+        return value;
+    }
+    Rast3d_get_value(map, x, y, z, &buffer, type);
+    Rast3d_copy_values(&buffer, 0, type, &value, 0, DCELL_TYPE, 1);
+    return value;
+}
+
 /* Read one block and compare it. Return the number of errors. */
-static int check_block(RASTER3D_Map *map, int map_type, const struct range *xs,
+static int check_block(RASTER3D_Map *map, const struct range *xs,
                        const struct range *ys, const struct range *zs, int type,
-                       int mask)
+                       void (*get_block)(RASTER3D_Map *, int, int, int, int,
+                                         int, int, void *, int),
+                       double (*get_expected)(RASTER3D_Map *, int, int, int,
+                                              int))
 {
     int i, x, y, z;
     int errors = 0;
@@ -145,23 +173,20 @@ static int check_block(RASTER3D_Map *map, int map_type, const struct range *xs,
     for (i = 0; i < n + 2; i++)
         Rast3d_copy_values(&marker, 0, DCELL_TYPE, buffer, i, type, 1);
 
-    Rast3d_get_block(map, xs->start, ys->start, zs->start, xs->size, ys->size,
-                     zs->size, G_incr_void_ptr(buffer, length), type);
+    get_block(map, xs->start, ys->start, zs->start, xs->size, ys->size,
+              zs->size, G_incr_void_ptr(buffer, length), type);
 
     i = 1;
     for (z = zs->start; z < zs->start + zs->size; z++)
         for (y = ys->start; y < ys->start + ys->size; y++)
             for (x = xs->start; x < xs->start + xs->size; x++, i++) {
-                double value, expected = cell_value(x, y, z, mask);
+                double value, expected = get_expected(map, x, y, z, type);
 
                 Rast3d_copy_values(buffer, i, type, &value, 0, DCELL_TYPE, 1);
-                if (Rast_is_d_null_value(&expected)) {
+                if (Rast_is_d_null_value(&expected))
                     errors += !Rast_is_d_null_value(&value);
-                    continue;
-                }
-                if (map_type == FCELL_TYPE || type == FCELL_TYPE)
-                    expected = (float)expected;
-                errors += value != expected;
+                else
+                    errors += value != expected;
             }
     for (i = 0; i < n + 2; i += n + 1) {
         double value;
@@ -199,10 +224,10 @@ static int test_blocks(int map_type, int cache, int mask)
     for (z = 0; z < N_RANGES; z++)
         for (y = 0; y < N_RANGES; y++)
             for (x = 0; x < N_RANGES; x++) {
-                errors += check_block(map, map_type, &xs[x], &ys[y], &zs[z],
-                                      FCELL_TYPE, mask);
-                errors += check_block(map, map_type, &xs[x], &ys[y], &zs[z],
-                                      DCELL_TYPE, mask);
+                errors += check_block(map, &xs[x], &ys[y], &zs[z], FCELL_TYPE,
+                                      Rast3d_get_block, region_value);
+                errors += check_block(map, &xs[x], &ys[y], &zs[z], DCELL_TYPE,
+                                      Rast3d_get_block, region_value);
             }
 
     if (!Rast3d_close(map))
@@ -214,10 +239,117 @@ static int test_blocks(int map_type, int cache, int mask)
     return errors;
 }
 
+struct window {
+    const char *name;
+    double north, south, east, west, top, bottom;
+    int rows, cols, depths;
+};
+
+/* The map is 15, 0, 10, 0, 5, 0 with 15, 10, and 5 cells. */
+static const struct window windows[] = {
+    {"same", 15, 0, 10, 0, 5, 0, 15, 10, 5},
+    {"subset", 12, 3, 9, 2, 4, 1, 9, 7, 3},
+    {"larger", 17, -3, 14, -1, 7, -2, 20, 15, 9},
+    {"shifted", 18, 3, 14, 4, 7, 2, 15, 10, 5},
+    {"shifted by a part of a cell", 14.3, -0.7, 10.7, 0.7, 5.7, 0.7, 15, 10, 5},
+    {"outside", 40, 25, 30, 20, 25, 20, 15, 10, 5},
+    {"finer", 15, 0, 10, 0, 5, 0, 30, 20, 10},
+    {"coarser", 15, 0, 10, 0, 5, 0, 5, 5, 2},
+    {"finer rows, coarser columns", 15, 0, 10, 0, 5, 0, 30, 5, 5},
+    /* One number differs from the map. */
+    {"other north", 19, 0, 10, 0, 5, 0, 15, 10, 5},
+    {"other south", 15, 5, 10, 0, 5, 0, 15, 10, 5},
+    {"other east", 15, 0, 13, 0, 5, 0, 15, 10, 5},
+    {"other west", 15, 0, 10, 4, 5, 0, 15, 10, 5},
+    {"other top", 15, 0, 10, 0, 7, 0, 15, 10, 5},
+    {"other bottom", 15, 0, 10, 0, 5, 2, 15, 10, 5},
+    {"other rows", 15, 0, 10, 0, 5, 0, 12, 10, 5},
+    {"other columns", 15, 0, 10, 0, 5, 0, 15, 13, 5},
+    {"fewer depths", 15, 0, 10, 0, 5, 0, 15, 10, 4},
+    {"more depths", 15, 0, 10, 0, 5, 0, 15, 10, 15}};
+
+#define N_WINDOW_RANGES 5
+
+/* Fill the ranges for a dimension with the given number of cells in the
+ * window */
+static void fill_window_ranges(struct range *ranges, int cells)
+{
+    const struct range values[N_WINDOW_RANGES] = {
+        {1, 2},         /* inside */
+        {0, cells},     /* whole window */
+        {-1, 2},        /* partly before the window */
+        {cells - 1, 2}, /* partly after the window */
+        {cells, 2}      /* after the window */
+    };
+    int i;
+
+    for (i = 0; i < N_WINDOW_RANGES; i++)
+        ranges[i] = values[i];
+}
+
+/* A resampling function which is not the nearest neighbor */
+static void next_column(RASTER3D_Map *map, int x, int y, int z, void *value,
+                        int type)
+{
+    Rast3d_nearest_neighbor(map, x + 1, y, z, value, type);
+}
+
+static int test_window_blocks(const struct window *window, int map_type,
+                              int cache, int mask,
+                              void (*resample)(RASTER3D_Map *, int, int, int,
+                                               void *, int))
+{
+    int x, y, z;
+    int errors = 0;
+    struct range xs[N_WINDOW_RANGES], ys[N_WINDOW_RANGES], zs[N_WINDOW_RANGES];
+    RASTER3D_Region region;
+    RASTER3D_Map *map;
+
+    fill_region(&region);
+    region.north = window->north;
+    region.south = window->south;
+    region.east = window->east;
+    region.west = window->west;
+    region.top = window->top;
+    region.bottom = window->bottom;
+    region.rows = window->rows;
+    region.cols = window->cols;
+    region.depths = window->depths;
+    map = Rast3d_open_cell_old(NAME, G_mapset(), &region,
+                               RASTER3D_TILE_SAME_AS_FILE, cache);
+    if (map == NULL)
+        G_fatal_error("Unable to open <%s>", NAME);
+    if (mask)
+        Rast3d_mask_on(map);
+    Rast3d_set_resampling_fun(map, resample);
+
+    fill_window_ranges(xs, window->cols);
+    fill_window_ranges(ys, window->rows);
+    fill_window_ranges(zs, window->depths);
+    for (z = 0; z < N_WINDOW_RANGES; z++)
+        for (y = 0; y < N_WINDOW_RANGES; y++)
+            for (x = 0; x < N_WINDOW_RANGES; x++) {
+                errors += check_block(map, &xs[x], &ys[y], &zs[z], FCELL_TYPE,
+                                      Rast3d_get_block_window, window_value);
+                errors += check_block(map, &xs[x], &ys[y], &zs[z], DCELL_TYPE,
+                                      Rast3d_get_block_window, window_value);
+            }
+
+    if (!Rast3d_close(map))
+        G_fatal_error("Unable to close <%s>", NAME);
+    if (errors)
+        G_message("%d errors in window <%s> with %s map, %d tiles in cache%s%s",
+                  errors, window->name,
+                  map_type == DCELL_TYPE ? "DCELL" : "FCELL", cache,
+                  mask ? ", and mask" : "",
+                  resample == next_column ? ", and own resampling" : "");
+    return errors;
+}
+
 int unit_test_get_block(void)
 {
     static const int caches[] = {RASTER3D_NO_CACHE, 1, 2, N_TILES};
-    size_t i, j;
+    size_t i, j, k;
     int sum = 0;
 
     G_message("\n++ Running raster3d get block unit tests ++");
@@ -233,6 +365,16 @@ int unit_test_get_block(void)
         for (j = 0; j < sizeof(caches) / sizeof(caches[0]); j++) {
             sum += test_blocks(map_types[i].type, caches[j], FALSE);
             sum += test_blocks(map_types[i].type, caches[j], TRUE);
+            for (k = 0; k < sizeof(windows) / sizeof(windows[0]); k++) {
+                sum += test_window_blocks(&windows[k], map_types[i].type,
+                                          caches[j], FALSE,
+                                          Rast3d_nearest_neighbor);
+                sum += test_window_blocks(&windows[k], map_types[i].type,
+                                          caches[j], TRUE,
+                                          Rast3d_nearest_neighbor);
+            }
+            sum += test_window_blocks(&windows[0], map_types[i].type, caches[j],
+                                      FALSE, next_column);
         }
     }
     Rast3d_mask_close();
