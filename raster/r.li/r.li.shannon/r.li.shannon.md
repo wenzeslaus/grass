@@ -1,12 +1,16 @@
 ## DESCRIPTION
 
-*r.li.shannon* calculates the "Shannon's diversity index" as:  
-![r.li.shannon formula](r_li_shannon_formula.png)  
+*r.li.shannon* calculates the "Shannon's diversity index" as:
+
+$$
+\mathrm{SH} = -\sum_{i=1}^{m} p_i \cdot \ln(p_i)
+$$
+
 with:
 
-- *i*: patch type
-- *m*: number of different patch types
-- *p_i*: proportional abundance of patch type *i*
+- $i$: patch type
+- $m$: number of different patch types
+- $p_i$: proportional abundance of patch type $i$
 
 ## NOTES
 

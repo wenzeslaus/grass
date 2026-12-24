@@ -1,13 +1,16 @@
 ## DESCRIPTION
 
-*r.li.dominance* calculates the "dominance diversity index" as:  
-![rliDominance formula](r_li_dominance_formula.png)  
+*r.li.dominance* calculates the "dominance diversity index" as:
+
+$$
+\mathrm{Dominance} = \ln(m) + \sum_{i=1}^{m} p_i \cdot \ln(p_i)
+$$
+
 with:
 
-- *i*: patch type
-- *m*: number of different patch types
-- *p_i*:
-  proportional abundance of patch type *i*
+- $i$: patch type
+- $m$: number of different patch types
+- $p_i$: proportional abundance of patch type $i$
 
 ## NOTES
 

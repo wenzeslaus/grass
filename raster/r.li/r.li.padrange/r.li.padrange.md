@@ -1,12 +1,16 @@
 ## DESCRIPTION
 
 *r.li.padrange* calculates the range of patch area sizes in hectares
-as:  
-![r.li.padrange formula](rlipadrange_formula.png)  
-with:  
+as:
 
-- *a_max*: max patch area size
-- *a_min*: min patch area size
+$$
+\mathrm{RANGE} = a_{\mathrm{max}} - a_{\mathrm{min}}
+$$
+
+with:
+
+- $a_{\mathrm{max}}$: max patch area size
+- $a_{\mathrm{min}}$: min patch area size
 
 This index is calculated using a 4 neighbour algorithm, diagonal cells
 are ignored when tracing a patch.

@@ -2,18 +2,28 @@
 
 *r.li.edgedensity* calculates:
 
-- the density of all edges of patch type *k* ![r.li.edgedensity formula
-  1](r_li_edgedensity_formula_1.png) , or
-- the density of all edges in the sampling area if *k* is not specified,
-  ![r.li.edgedensity formula 2](r_li_edgedensity_formula_2.png)
+- the density of all edges of patch type $k$
+
+    $$
+    \mathrm{ED}_k = \frac{\sum_{i=1}^{n} e_{ik}}{\mathrm{AREA}} (10000)
+    $$
+
+    or
+
+- the density of all edges in the sampling area if $k$ is not specified
+
+    $$
+    \mathrm{ED} =
+    \frac{\sum_{k=1}^{m} \sum_{i=1}^{n} e_{ik}}{\mathrm{AREA}} (10000)
+    $$
 
 with:
 
-- **k**: patch type
-- **m**: number of patch types
-- **n**: number of edge segments of patch type k
-- **e_ik** :total edge length in the landscape involving patch type *k*
-- **Area**: total landscape area
+- $k$: patch type
+- $m$: number of patch types
+- $n$: number of edge segments of patch type $k$
+- $e_{ik}$: total edge length in the landscape involving patch type $k$
+- $\mathrm{AREA}$: total landscape area
 
 The unit is meters per hectare.
 

@@ -1,12 +1,16 @@
 ## DESCRIPTION
 
-*r.li.pielou* calculates the "Pielou's diversity index" as:  
-![r.li.pielou formula](r_li_pielou.png)  
+*r.li.pielou* calculates the "Pielou's diversity index" as:
+
+$$
+J = \frac{H^{\prime}}{\ln(S)}
+$$
+
 with:
 
-- **J**: Pielou eveness index
-- **H'**: Shannon index
-- **S**: number of classes
+- $J$: Pielou eveness index
+- $H^{\prime}$: Shannon index
+- $S$: number of classes
 
 ## NOTES
 

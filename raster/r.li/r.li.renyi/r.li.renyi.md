@@ -1,14 +1,18 @@
 ## DESCRIPTION
 
-*r.li.renyi* calculates the "Renyi's diversity index" as:  
-![r.li.renyi formula](r_li_renyi.png)  
+*r.li.renyi* calculates the "Renyi's diversity index" as:
+
+$$
+H_{\alpha} = \frac{1}{1 - \alpha} \ln \sum_{i=1}^{S} p_i^{\alpha}
+$$
+
 with:
 
-- *H*: Renyi entropy
-- *alpha*: order of the generalized entropy
-- *i*: patch type
-- *S*: number of different patch types
-- *p_i*: proportional abundance of patch type *i*
+- $H_{\alpha}$: Renyi entropy
+- $\alpha$: order of the generalized entropy
+- $i$: patch type
+- $S$: number of different patch types
+- $p_i$: proportional abundance of patch type $i$
 
 ## NOTES
 
