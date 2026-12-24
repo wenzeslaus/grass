@@ -75,8 +75,6 @@ int check_equal_value(equal_val_array *array, double val)
         for (i = 0; i < array->count; i++) {
             if (array->values[i]->val == val) {
                 array->values[i]->count++;
-                G_debug(5, "found value %g with count %i at pos %i\n", val,
-                        array->values[i]->count, i);
                 return 1;
             }
         }
@@ -366,11 +364,6 @@ void check_range_value(stat_table *stats, double value)
 void tree_search_range(stat_table *stats, int left, int right, double value)
 {
     int size = right - left;
-
-    G_debug(5,
-            "Search value %g in array size %i left border index %i right "
-            "border index %i\n",
-            value, size, left, right);
 
     /*if left and right are equal */
     if (size == 0) {
