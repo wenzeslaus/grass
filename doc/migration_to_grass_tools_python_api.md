@@ -677,19 +677,11 @@ The code focuses on what you're doing rather than how you're calling tools.
 ## Migration status and stability
 
 Migration to *grass.tools* is recommended for new code but not required.
-The API is included in GRASS 8.5 but not yet considered stable.
-However, no major API changes are expected—only implementation refinements,
-additions, and internal refactoring.
+The API was added in version 8.5 and is stable.
 
-If your project requires absolute API stability,
-continue using *grass.script.run_command* and related functions.
 There are no current plans to deprecate the command functions
 or the *grass.pygrass.modules* submodule,
 so you can migrate at your own pace.
-
-For projects that can accommodate minor API adjustments, adopting *grass.tools*
-now will provide immediate benefits in code clarity and maintainability.
-The core syntax and patterns are solid and unlikely to change.
 
 ## Summary
 
