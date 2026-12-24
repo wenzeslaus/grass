@@ -148,7 +148,6 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     double interpolated[3];
     int x[8], y[8], z[8];
     double rel_x, rel_y, rel_z;
-    int type;
 
     /* check if we are out of region, any array should work */
     if (!Rast3d_is_valid_location(region, north, east, top))
@@ -157,11 +156,10 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     find_nearest_voxels(region, north, east, top, x, y, z);
     /* get values of the nearest cells */
     for (i = 0; i < 3; i++) {
-        type = Rast3d_tile_type_map(map[i]);
         for (j = 0; j < 8; j++) {
-
-            Rast3d_get_value_region(map[i], x[j], y[j], z[j], &value, type);
-            if (Rast_is_null_value(&value, type))
+            Rast3d_get_value_region(map[i], x[j], y[j], z[j], &value,
+                                    DCELL_TYPE);
+            if (Rast_is_d_null_value(&value))
                 values[i * 8 + j] = 0;
             else
                 values[i * 8 + j] = value;
