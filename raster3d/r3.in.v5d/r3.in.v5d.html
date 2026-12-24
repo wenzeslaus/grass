@@ -4,6 +4,12 @@
 one variable and one time step). Otherwise, only first variable and
 timestep from 4/5D V5D file will be imported.
 
+<p>
+The extent and resolution of the new 3D raster map come from the file. The
+computational region is not used. Missing values in the file are imported
+as the number which marks them in V5D files (1e35). They become null cells
+when <b>null_value</b> is set (to any number).
+
 <p><a href="https://vis5d.sourceforge.net/">Vis5D</a> is a system
 for interactive visualization of large 5D gridded data sets such as those
 produced by numerical weather models. The user can make isosurfaces, contour
