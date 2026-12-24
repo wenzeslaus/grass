@@ -58,6 +58,27 @@ extern "C" {
 #include "string_list.h"
 }
 
+/* Does the reader have the nosrs option to skip reading of the CRS?
+ *
+ * PDAL ends with an error when a reader gets an option it does not have. */
+static bool has_nosrs_option(const pdal::Stage *reader)
+{
+#ifdef R_IN_PDAL_USE_NOSRS
+    // This includes readers derived from the LAS reader such as the NITF
+    // reader.
+    if (dynamic_cast<const pdal::LasReader *>(reader))
+        return true;
+#endif
+    // The COPC reader is not derived from the LAS reader and has the option
+    // since PDAL 2.6.
+#if PDAL_VERSION_MAJOR > 2 || \
+    (PDAL_VERSION_MAJOR == 2 && PDAL_VERSION_MINOR >= 6)
+    if (reader->getName() == "readers.copc")
+        return true;
+#endif
+    return false;
+}
+
 int main(int argc, char *argv[])
 {
     int out_fd;
@@ -748,18 +769,16 @@ int main(int argc, char *argv[])
         pdal::Options las_opts;
         pdal::Option las_opt("filename", infile);
         las_opts.add(las_opt);
-#ifdef R_IN_PDAL_USE_NOSRS
-        if (over_flag->answer) {
-            pdal::Option nosrs_opt("nosrs", true);
-            las_opts.add(nosrs_opt);
-        }
-#endif
         // stages created by factory are destroyed with the factory
         pdal::Stage *reader = factory.createStage(pdal_read_driver);
         if (!reader)
             G_fatal_error(
                 _("PDAL reader creation failed, a wrong format of <%s>"),
                 infile);
+        if (over_flag->answer && has_nosrs_option(reader)) {
+            pdal::Option nosrs_opt("nosrs", true);
+            las_opts.add(nosrs_opt);
+        }
         reader->setOptions(las_opts);
         readers.push_back(reader);
 
