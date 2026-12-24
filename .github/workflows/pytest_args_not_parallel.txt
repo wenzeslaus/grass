@@ -1,1 +1,1 @@
--m needs_solo_run and not detailed
+-m needs_solo_run and not needs_wx_app and not detailed
