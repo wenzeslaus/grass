@@ -18,12 +18,12 @@ import pytest
 
 from grass.tools import Tools
 
-ALL_FORMATS: list[tuple[Literal["GML", "pack"], Literal["bzip2", "gzip", "no"]]] = [
-    ("GML", "bzip2"),
+ALL_FORMATS = [
+    pytest.param("GML", "bzip2", marks=pytest.mark.detailed),
     ("GML", "gzip"),
-    ("GML", "no"),
+    pytest.param("GML", "no", marks=pytest.mark.detailed),
     ("pack", "no"),
-    ("pack", "gzip"),
+    pytest.param("pack", "gzip", marks=pytest.mark.detailed),
     ("pack", "bzip2"),
 ]
 

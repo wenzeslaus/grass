@@ -11,11 +11,11 @@ import grass.script as gs
 @pytest.mark.parametrize(
     "aggregate_methods",
     [
-        ["n"],
+        pytest.param(["n"], marks=pytest.mark.detailed),
         ["sum"],
-        ["range"],
+        pytest.param(["range"], marks=pytest.mark.detailed),
         ["min", "max", "mean", "variance"],
-        ["mean_abs", "stddev", "coeff_var"],
+        pytest.param(["mean_abs", "stddev", "coeff_var"], marks=pytest.mark.detailed),
     ],
 )
 def test_aggregate_methods(dataset, aggregate_methods):
@@ -64,7 +64,9 @@ def test_aggregate_two_columns(dataset):
     )
 
 
-@pytest.mark.parametrize("backend", [None, "univar", "sql"])
+@pytest.mark.parametrize(
+    "backend", [None, pytest.param("univar", marks=pytest.mark.detailed), "sql"]
+)
 def test_aggregate_column_result(dataset, backend):
     """Check resulting types and values of basic stats with different backends
 

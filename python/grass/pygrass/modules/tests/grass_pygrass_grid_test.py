@@ -77,7 +77,19 @@ def run_in_subprocess(
 
 
 @pytest.mark.needs_solo_run
-@pytest.mark.parametrize("processes", [*range(1, max_processes() + 1), None, 0, -1])
+@pytest.mark.parametrize(
+    "processes",
+    [
+        *(
+            pytest.param(i, marks=pytest.mark.detailed)
+            for i in range(1, max_processes())
+        ),
+        max_processes(),
+        None,
+        0,
+        -1,
+    ],
+)
 def test_processes(tmp_path, processes):
     """Check that running with multiple processes works"""
     project = tmp_path / "test"
@@ -106,8 +118,17 @@ def test_processes(tmp_path, processes):
 # @pytest.mark.parametrize("split", [False])  # True does not work.
 
 
-@pytest.mark.parametrize("width", [5, 10, 50])  # None does not work.
-@pytest.mark.parametrize("height", [5, 10, 50])
+@pytest.mark.parametrize(
+    "width", [pytest.param(5, marks=pytest.mark.detailed), 10, 50]
+)  # None does not work.
+@pytest.mark.parametrize(
+    "height",
+    [
+        5,
+        pytest.param(10, marks=pytest.mark.detailed),
+        pytest.param(50, marks=pytest.mark.detailed),
+    ],
+)
 def test_tiling_schemes(tmp_path, width, height):
     """Check that different shapes of tiles work"""
     project = tmp_path / "test"
@@ -133,7 +154,15 @@ def test_tiling_schemes(tmp_path, width, height):
         assert info["min"] > 0
 
 
-@pytest.mark.parametrize("overlap", [0, 1, 2, 5])
+@pytest.mark.parametrize(
+    "overlap",
+    [
+        0,
+        pytest.param(1, marks=pytest.mark.detailed),
+        pytest.param(2, marks=pytest.mark.detailed),
+        5,
+    ],
+)
 def test_overlaps(tmp_path, overlap):
     """Check that overlap accepts different values"""
     project = tmp_path / "test"
@@ -158,8 +187,15 @@ def test_overlaps(tmp_path, overlap):
         assert info["min"] > 0
 
 
-@pytest.mark.parametrize("clean", [True, False])
-@pytest.mark.parametrize("surface", ["surface", "non_exist_surface"])
+@pytest.mark.parametrize(
+    ("surface", "clean"),
+    [
+        ("surface", True),
+        ("surface", False),
+        ("non_exist_surface", True),
+        pytest.param("non_exist_surface", False, marks=pytest.mark.detailed),
+    ],
+)
 def test_cleans(tmp_path, clean, surface):
     """Check that temporary mapsets are cleaned when appropriate"""
     project = tmp_path / "test"
@@ -198,7 +234,10 @@ def test_cleans(tmp_path, clean, surface):
             assert prefixed, "Not even one prefixed mapset"
 
 
-@pytest.mark.parametrize("patch_backend", [None, "r.patch", "RasterRow"])
+@pytest.mark.parametrize(
+    "patch_backend",
+    [None, "r.patch", pytest.param("RasterRow", marks=pytest.mark.detailed)],
+)
 def test_patching_backend(tmp_path, patch_backend):
     """Check patching backend works"""
     project = tmp_path / "test"
@@ -269,10 +308,10 @@ def test_tiling(tmp_path, width, height, processes):
     ("processes", "backend"),
     [
         (1, "RasterRow"),
-        (9, "RasterRow"),
+        pytest.param(9, "RasterRow", marks=pytest.mark.detailed),
         (9, "r.patch"),
         (10, "RasterRow"),
-        (10, "r.patch"),
+        pytest.param(10, "r.patch", marks=pytest.mark.detailed),
     ],
 )
 def test_patching_error(tmp_path, processes, backend):

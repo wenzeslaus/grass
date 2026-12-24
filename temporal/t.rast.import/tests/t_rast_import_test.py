@@ -30,28 +30,23 @@ from grass.tools import Tools
 # Absolute-time import tests
 # ---------------------------------------------------------------------------
 
-ABSOLUTE_FORMATS: list[
-    tuple[Literal["GTiff", "pack"], Literal["bzip2", "gzip", "no"]]
-    | tuple[Literal["AAIGrid"], Literal["bzip2"]]
-] = [
-    ("GTiff", "bzip2"),
+ABSOLUTE_FORMATS = [
+    pytest.param("GTiff", "bzip2", marks=pytest.mark.detailed),
     ("GTiff", "gzip"),
-    ("GTiff", "no"),
+    pytest.param("GTiff", "no", marks=pytest.mark.detailed),
     ("pack", "no"),
-    ("pack", "gzip"),
-    ("pack", "bzip2"),
+    pytest.param("pack", "gzip", marks=pytest.mark.detailed),
+    pytest.param("pack", "bzip2", marks=pytest.mark.detailed),
     ("AAIGrid", "bzip2"),
 ]
 
-RELATIVE_FORMATS: list[
-    tuple[Literal["GTiff", "pack"], Literal["bzip2", "gzip", "no"]]
-] = [
+RELATIVE_FORMATS = [
     ("GTiff", "bzip2"),
-    ("GTiff", "gzip"),
-    ("GTiff", "no"),
+    pytest.param("GTiff", "gzip", marks=pytest.mark.detailed),
+    pytest.param("GTiff", "no", marks=pytest.mark.detailed),
     ("pack", "no"),
-    ("pack", "gzip"),
-    ("pack", "bzip2"),
+    pytest.param("pack", "gzip", marks=pytest.mark.detailed),
+    pytest.param("pack", "bzip2", marks=pytest.mark.detailed),
 ]
 
 # Mapping from register-file S2 shorthand to the full label printed by

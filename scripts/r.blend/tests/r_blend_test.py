@@ -5,7 +5,15 @@ import pytest
 from grass.tools import Tools
 
 
-@pytest.mark.parametrize("nprocs", [None, 0, 1, 2])
+@pytest.mark.parametrize(
+    "nprocs",
+    [
+        None,
+        0,
+        pytest.param(1, marks=pytest.mark.detailed),
+        pytest.param(2, marks=pytest.mark.detailed),
+    ],
+)
 def test_nprocs_accepted(xy_raster_dataset_session_mapset, nprocs):
     """Check that the nprocs parameter is accepted"""
     tools = Tools(session=xy_raster_dataset_session_mapset)

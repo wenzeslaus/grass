@@ -32,7 +32,7 @@ class FakeProcess:
         [0, 0, -9],
     ],
 )
-@pytest.mark.parametrize("nprocs", [2, 3])
+@pytest.mark.parametrize("nprocs", [2, pytest.param(3, marks=pytest.mark.detailed)])
 def test_failed_tool_is_reported(
     mapcalc_session, monkeypatch, capfd, exitcodes, nprocs
 ):

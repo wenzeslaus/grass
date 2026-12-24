@@ -15,7 +15,14 @@ from grass.tools import Tools
 @pytest.mark.parametrize("compression_flag", ["", "c"])
 @pytest.mark.parametrize(
     "suffix",
-    [".pack", ".rpack", ".r_pack", ".grass_raster", ".grr", ".arbitrary_suffix_1"],
+    [
+        ".pack",
+        pytest.param(".rpack", marks=pytest.mark.detailed),
+        pytest.param(".r_pack", marks=pytest.mark.detailed),
+        pytest.param(".grass_raster", marks=pytest.mark.detailed),
+        pytest.param(".grr", marks=pytest.mark.detailed),
+        ".arbitrary_suffix_1",
+    ],
 )
 def test_pack_different_suffixes(
     xy_raster_dataset_session_for_module, tmp_path, suffix, compression_flag
