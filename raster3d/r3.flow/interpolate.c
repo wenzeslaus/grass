@@ -127,6 +127,28 @@ static void get_relative_coords_for_interp(RASTER3D_Region *region,
 }
 
 /*!
+   \brief Gets value of a cell of the current region.
+
+   \param region pointer to current 3D region
+   \param map 3D raster map
+   \param x,y,z indices of the cell in the current region
+
+   \return value resampled to the region, null for a cell out of region
+ */
+static double get_cell_value(const RASTER3D_Region *region, RASTER3D_Map *map,
+                             int x, int y, int z)
+{
+    double value;
+
+    if (x < 0 || y < 0 || z < 0 || x >= region->cols || y >= region->rows ||
+        z >= region->depths) {
+        Rast_set_d_null_value(&value, 1);
+        return value;
+    }
+    return Rast3d_get_double(map, x, y, z);
+}
+
+/*!
    \brief Interpolates velocity at a given point.
 
    \param region pointer to current 3D region
@@ -157,8 +179,7 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     /* get values of the nearest cells */
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 8; j++) {
-            Rast3d_get_value_region(map[i], x[j], y[j], z[j], &value,
-                                    DCELL_TYPE);
+            value = get_cell_value(region, map[i], x[j], y[j], z[j]);
             if (Rast_is_d_null_value(&value))
                 values[i * 8 + j] = 0;
             else
@@ -290,8 +311,12 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
         }
 
         /* get the 4x4x4 block of the array */
-        Rast3d_get_block(gradient_info->scalar_map, minx, miny, minz, 4, 4, 4,
-                         array.array, DCELL_TYPE);
+        for (d = 0; d < 4; d++)
+            for (r = 0; r < 4; r++)
+                for (c = 0; c < 4; c++)
+                    RASTER3D_ARRAY_ACCESS(&array, c, r, d) =
+                        get_cell_value(region, gradient_info->scalar_map,
+                                       minx + c, miny + r, minz + d);
         Rast3d_gradient_double(&array, step, &grad_x, &grad_y, &grad_z);
         grad_xyz[0] = &grad_x;
         grad_xyz[1] = &grad_y;
