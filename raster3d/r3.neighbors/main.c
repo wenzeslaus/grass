@@ -95,7 +95,7 @@ static int find_method(const char *method_name)
 /* ************************************************************************* */
 
 typedef struct {
-    struct Option *input, *output, *window, *method, *quantile;
+    struct Option *input, *output, *window, *method, *quantile, *nprocs;
 } paramType;
 
 paramType param;
@@ -131,6 +131,8 @@ static void set_params(void)
     param.window->description =
         _("The size of the window in x, y and z direction,"
           " values must be odd integer numbers, eg: 3,3,3");
+
+    param.nprocs = G_define_standard_option(G_OPT_M_NPROCS);
 }
 
 /* ************************************************************************* */
@@ -264,6 +266,7 @@ int main(int argc, char **argv)
     G_add_keyword(_("neighbor"));
     G_add_keyword(_("focal statistics"));
     G_add_keyword(_("filter"));
+    G_add_keyword(_("parallel"));
 
     module->description =
         _("Makes each voxel value a "
@@ -275,6 +278,8 @@ int main(int argc, char **argv)
 
     if (G_parser(argc, argv))
         exit(EXIT_FAILURE);
+
+    int threads = G_set_omp_num_threads(param.nprocs);
 
     if (NULL == G_find_raster3d(param.input->answer, ""))
         Rast3d_fatal_error(_("3D raster map <%s> not found"),
@@ -341,9 +346,8 @@ int main(int argc, char **argv)
     buffer.cells =
         G_malloc(buffer.depths * buffer.cells_in_depth * sizeof(DCELL));
 
-    const DCELL **rows = G_malloc(rows_in_window * sizeof(DCELL *));
-    DCELL *values = G_malloc(cells_in_window * sizeof(DCELL));
-    DCELL *result = G_malloc(nx * sizeof(DCELL));
+    /* Output of a band in one depth */
+    DCELL *result = G_malloc((size_t)band_rows * nx * sizeof(DCELL));
 
     int num_bands = (ny + band_rows - 1) / band_rows;
     int band;
@@ -364,19 +368,32 @@ int main(int argc, char **argv)
             for (; num_read < end_z; num_read++)
                 read_depth(input, &buffer, num_read, end_row);
 
-            for (y = start_y; y < end_y; y++) {
-                compute_row(&buffer, y, z, method_fn, &quantile, rows, values,
-                            result);
-                for (x = 0; x < nx; x++)
-                    Rast3d_put_double(output, x, y, z, result[x]);
+            /* The 3D raster library is not thread safe, so the threads only
+               compute, and one thread reads and writes. */
+#pragma omp parallel private(y) if (threads > 1)
+            {
+                const DCELL **rows = G_malloc(rows_in_window * sizeof(DCELL *));
+                DCELL *values = G_malloc(cells_in_window * sizeof(DCELL));
+
+#pragma omp for schedule(dynamic)
+                for (y = start_y; y < end_y; y++)
+                    compute_row(&buffer, y, z, method_fn, &quantile, rows,
+                                values, result + (size_t)(y - start_y) * nx);
+
+                G_free(rows);
+                G_free(values);
             }
+
+            const DCELL *value = result;
+
+            for (y = start_y; y < end_y; y++)
+                for (x = 0; x < nx; x++)
+                    Rast3d_put_double(output, x, y, z, *value++);
         }
     }
     G_percent(1, 1, 1);
 
     G_free(buffer.cells);
-    G_free(rows);
-    G_free(values);
     G_free(result);
 
     if (!Rast3d_flush_all_tiles(output))

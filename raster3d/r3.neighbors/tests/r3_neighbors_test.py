@@ -211,6 +211,22 @@ def test_wide_region(session):
     )
 
 
+@pytest.mark.parametrize("nprocs", [1, SHAPE[1] + 3])
+def test_nprocs(session, volume, nprocs):
+    """Output does not depend on the number of threads
+
+    One of the numbers is larger than the number of rows.
+    """
+    tools = Tools(session=session, overwrite=True)
+    tools.g_region(raster_3d="volume")
+    tools.r3_neighbors(
+        input="volume", output="result", method="median", window=WINDOW, nprocs=nprocs
+    )
+    assert_same(
+        read_array("result", session), apply_method(volume, "median", WINDOW), "median"
+    )
+
+
 def test_float_input(session, volume):
     """Output for a float map is computed in double precision"""
     values = volume.astype(np.float32)
