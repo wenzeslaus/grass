@@ -70,6 +70,8 @@ extern void Rast3d_fatal_error_noargs(const char * /* msg */);
 
 /*---------------------------------------------------------------------------*/
 
+void Rast3d__update_resampling_fun(RASTER3D_Map *);
+
 /*---------------------------------------------------------------------------*/
 
 #define RASTER3D_REGION_NORTH        "North"

@@ -23,6 +23,7 @@ void Rast3d_set_window_map(RASTER3D_Map *map, RASTER3D_Region *window)
 {
     Rast3d_region_copy(&(map->window), window);
     Rast3d_adjust_region(&(map->window));
+    Rast3d__update_resampling_fun(map);
 }
 
 /*---------------------------------------------------------------------------*/

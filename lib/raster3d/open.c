@@ -179,7 +179,7 @@ void *Rast3d_open_cell_old(const char *name, const char *mapset,
 
     Rast3d_region_copy(&(map->window), window);
     Rast3d_adjust_region(&(map->window));
-    Rast3d_get_nearest_neighbor_fun_ptr(&(map->resampleFun));
+    Rast3d_set_resampling_fun(map, Rast3d_nearest_neighbor);
 
     return map;
 }
@@ -324,7 +324,7 @@ void *Rast3d_open_cell_new(const char *name, int typeIntern, int cache,
     /*Set the map window to the map region */
     Rast3d_region_copy(&(map->window), region);
     /*Set the resampling function to nearest neighbor for data access */
-    Rast3d_get_nearest_neighbor_fun_ptr(&(map->resampleFun));
+    Rast3d_set_resampling_fun(map, Rast3d_nearest_neighbor);
 
     Rast3d_mask_off(map);
 
