@@ -42,13 +42,13 @@ extern "C" {
 
 #ifdef R_IN_PDAL_USE_NOSRS
 void get_extent(struct StringList *, double *, double *, double *, double *,
-                double *, double *, bool);
-void print_extent(struct StringList *, bool);
+                double *, double *, const pdal::SpatialReference &, bool);
+void print_extent(struct StringList *, const pdal::SpatialReference &, bool);
 void print_lasinfo(struct StringList *, bool);
 #else
 void get_extent(struct StringList *, double *, double *, double *, double *,
-                double *, double *);
-void print_extent(struct StringList *);
+                double *, double *, const pdal::SpatialReference &);
+void print_extent(struct StringList *, const pdal::SpatialReference &);
 void print_lasinfo(struct StringList *);
 #endif
 void get_reprojected_extent(pdal::SpatialReference &, double *, double *,

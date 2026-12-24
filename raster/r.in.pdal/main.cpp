@@ -455,12 +455,27 @@ int main(int argc, char *argv[])
         string_list_from_one_item(&infiles, input_opt->answer);
     }
 
+    /* The CRS given by the user replaces the one from the file metadata. It is
+     * not needed with the -o flag. */
+    pdal::SpatialReference input_srs;
+    if (input_srs_opt->answer && !over_flag->answer) {
+        try {
+            input_srs = pdal::SpatialReference(input_srs_opt->answer);
+        }
+        catch (const std::exception &err) {
+            G_fatal_error(_("Invalid input_srs: %s"), err.what());
+        }
+        /* PDAL accepts any text which starts like WKT. */
+        if (!input_srs.empty() && !input_srs.valid())
+            G_fatal_error(_("Invalid input_srs: %s"), input_srs_opt->answer);
+    }
+
     /* If we print extent, there is no need to validate rest of the input */
     if (print_extent_flag->answer) {
 #ifdef R_IN_PDAL_USE_NOSRS
-        print_extent(&infiles, over_flag->answer);
+        print_extent(&infiles, input_srs, over_flag->answer);
 #else
-        print_extent(&infiles);
+        print_extent(&infiles, input_srs);
 #endif
         exit(EXIT_SUCCESS);
     }
@@ -533,9 +548,10 @@ int main(int argc, char *argv[])
 
 #ifdef R_IN_PDAL_USE_NOSRS
         get_extent(&infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z,
-                   over_flag->answer);
+                   input_srs, over_flag->answer);
 #else
-        get_extent(&infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
+        get_extent(&infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z,
+                   input_srs);
 #endif
 
         region.east = xmax = max_x;
@@ -776,7 +792,7 @@ int main(int argc, char *argv[])
                               err.what());
             }
             pdal::SpatialReference spatial_reference =
-                reader->getSpatialReference();
+                input_srs.empty() ? reader->getSpatialReference() : input_srs;
             if (spatial_reference.empty())
                 G_fatal_error(_("The input dataset has undefined projection"));
             std::string dataset_wkt = spatial_reference.getWKT();
@@ -816,12 +832,15 @@ int main(int argc, char *argv[])
     pdal::ReprojectionFilter reprojection_filter;
 
     if (need_to_reproject) {
-        G_message(_("Reprojecting the input to the project's CRS"));
         char *proj_wkt = location_projection_as_wkt(false);
+        if (!proj_wkt)
+            G_fatal_error(_("Unable to reproject the input because the current"
+                            " project has no CRS defined. Use the -o flag to"
+                            " import the data without reprojection."));
+        G_message(_("Reprojecting the input to the project's CRS"));
 
         pdal::Options o4;
-        // TODO: try catch for user input error
-        if (input_srs_opt->answer)
+        if (!input_srs.empty())
             o4.add<std::string>("in_srs", input_srs_opt->answer);
         o4.add<std::string>("out_srs", proj_wkt);
         reprojection_filter.setOptions(o4);
