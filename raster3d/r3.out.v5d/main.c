@@ -215,7 +215,7 @@ void convert(char *fileout, int rows, int cols, int depths, int trueCoords)
         for (x = 0; x < cols; x++) {
             for (y = 0; y < rows; y++) { /* north to south */
 
-                Rast3d_get_value_region(map, x, y, z, d1p, typeIntern);
+                Rast3d_get_value(map, x, y, z, d1p, typeIntern);
 
                 if (typeIntern == FCELL_TYPE) {
                     if (Rast3d_is_null_value_num(f1p, FCELL_TYPE)) {
