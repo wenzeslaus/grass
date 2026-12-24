@@ -172,14 +172,15 @@ float Rast3d_get_float_region(RASTER3D_Map *map, int x, int y, int z)
         return value;
     }
 
-    Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
-    tile = (float *)Rast3d_get_tile_ptr(map, tileIndex);
+    tile = (float *)get_cell_tile(map, x, y, z, &offs);
 
-    if (tile == NULL)
+    if (tile == NULL) {
+        Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
         Rast3d_fatal_error(
             "Rast3d_get_float_region: error in Rast3d_get_tile_ptr."
             "Region coordinates x %i y %i z %i  tile index %i offset %i",
             x, y, z, tileIndex, offs);
+    }
 
     return tile[offs];
 }
@@ -214,14 +215,15 @@ double Rast3d_get_double_region(RASTER3D_Map *map, int x, int y, int z)
         return value;
     }
 
-    Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
-    tile = (double *)Rast3d_get_tile_ptr(map, tileIndex);
+    tile = (double *)get_cell_tile(map, x, y, z, &offs);
 
-    if (tile == NULL)
+    if (tile == NULL) {
+        Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
         Rast3d_fatal_error(
             "Rast3d_get_double_region: error in Rast3d_get_tile_ptr."
             "Region coordinates x %i y %i z %i  tile index %i offset %i",
             x, y, z, tileIndex, offs);
+    }
 
     return tile[offs];
 }

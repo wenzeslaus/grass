@@ -287,6 +287,8 @@ int Rast3d_unlock_tile(RASTER3D_Map *map, int tileIndex)
         Rast3d_fatal_error(
             "Rast3d_unlock_tile: function invalid in non-cache mode");
 
+    /* The next use of a tile may need to lock it. */
+    map->lastTile = NULL;
     if (!Rast3d_cache_unlock(map->cache, tileIndex)) {
         Rast3d_error("Rast3d_unlock_tile: error in Rast3d_cache_unlock");
         return 0;
@@ -312,6 +314,8 @@ int Rast3d_unlock_all(RASTER3D_Map *map)
         Rast3d_fatal_error(
             "Rast3d_unlock_all: function invalid in non-cache mode");
 
+    /* The next use of a tile may need to lock it. */
+    map->lastTile = NULL;
     if (!Rast3d_cache_unlock_all(map->cache)) {
         Rast3d_error("Rast3d_unlock_all: error in Rast3d_cache_unlock_all");
         return 0;
@@ -336,6 +340,8 @@ void Rast3d_autolock_on(RASTER3D_Map *map)
         Rast3d_fatal_error(
             "Rast3d_autoLockOn: function invalid in non-cache mode");
 
+    /* The next use of a tile may need to lock it. */
+    map->lastTile = NULL;
     Rast3d_cache_autolock_on(map->cache);
 }
 
@@ -383,6 +389,8 @@ void Rast3d_min_unlocked(RASTER3D_Map *map, int minUnlocked)
         Rast3d_fatal_error(
             "Rast3d_autoLockOff: function invalid in non-cache mode");
 
+    /* The next use of a tile may need to lock it. */
+    map->lastTile = NULL;
     Rast3d_cache_set_min_unlock(map->cache,
                                 Rast3d__compute_cache_size(map, minUnlocked));
 }

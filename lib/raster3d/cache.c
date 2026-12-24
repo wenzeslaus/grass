@@ -285,6 +285,8 @@ int Rast3d_flush_all_tiles(RASTER3D_Map *map)
     size_t tileIndex, nBytes;
     size_t offs;
 
+    map->lastTile = NULL;
+
     if (map->operation == RASTER3D_READ_DATA) {
         if (!Rast3d_cache_remove_all(map->cache)) {
             Rast3d_error(

@@ -184,6 +184,12 @@ typedef struct RASTER3D_Map {
 
     int useMask; /* 1 if mask is used; 0 otherwise */
 
+    /* tile used by the last get or put of a value */
+
+    void *lastTile; /* data of the tile; NULL if there is none or if its next
+                       use needs to go through the cache */
+    int lastTileX, lastTileY, lastTileZ; /* cell coordinates of its origin */
+
 } RASTER3D_Map;
 
 /*---------------------------------------------------------------------------*/
