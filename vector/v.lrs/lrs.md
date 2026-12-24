@@ -1,6 +1,6 @@
 ---
 name: LRS
-description: Toolset for LRS (Linear Referencing System)
+description: Linear referencing of events along roads, rivers, and other lines by route and distance using the v.lrs tools
 ---
 
 # Toolset for LRS (Linear Referencing System)

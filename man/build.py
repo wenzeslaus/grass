@@ -103,12 +103,23 @@ def get_files(man_dir, cls=None, ignore_gui=True, extension: str = "html"):
             yield cmd
 
 
-def write_header(f: IO, title, ismain=False, body_width="99%", template: str = "html"):
+def write_header(
+    f: IO,
+    title,
+    ismain=False,
+    body_width="99%",
+    template: str = "html",
+    description: str = "",
+):
+    """Write the beginning of a page
+
+    The description is a plain YAML text on one line. Only Markdown pages have it.
+    """
     if template == "html":
         from build_html import header1_tmpl, header2_tmpl, macosx_tmpl
     else:
         from build_md import header1_tmpl, header2_tmpl
-    f.write(header1_tmpl.substitute(title=title))
+    f.write(header1_tmpl.substitute(title=title, description=description))
     if ismain and macosx and template == "html":
         f.write(
             macosx_tmpl.substitute(grass_version=grass_version, grass_mmver=grass_mmver)
@@ -147,6 +158,11 @@ def to_title(name):
     if name.lower() == "3d raster":
         return "3D raster"
     return name.capitalize()
+
+
+def tool_group_name(name):
+    """Convert name of command class/family to form suitable for a sentence"""
+    return {"raster3d": "3D raster", "postscript": "PostScript"}.get(name, name)
 
 
 ############################################################################

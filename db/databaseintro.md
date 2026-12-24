@@ -1,5 +1,5 @@
 ---
-description: Database management in GRASS
+description: How to connect to a database, manage attribute tables and default settings, and switch to another database driver
 index: database
 ---
 

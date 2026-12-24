@@ -1,3 +1,7 @@
+---
+description: How to find the commit which introduced a piece of code with git blame while ignoring reformatting commits
+---
+
 # Investigating Code History
 
 ## Plain git blame

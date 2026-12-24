@@ -1,5 +1,5 @@
 ---
-description: Cairo DISPLAY DRIVER
+description: How to draw maps to PNG, BMP, PPM, PS, PDF, or SVG files with the default display driver and its environment variables
 ---
 
 # Cairo DISPLAY DRIVER

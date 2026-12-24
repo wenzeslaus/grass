@@ -1,6 +1,6 @@
 ---
 title: MySQL Embedded Driver
-description: MySQL embedded driver
+description: How to store attributes of vector maps in an embedded MySQL database without running a server
 ---
 
 MySQL database driver enables GRASS to store vector attributes in MySQL

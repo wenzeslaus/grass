@@ -1,5 +1,5 @@
 ---
-description: Temporal data processing in GRASS
+description: Overview of space-time datasets of raster, 3D raster, and vector maps and of the tools which process them
 index: temporal
 ---
 

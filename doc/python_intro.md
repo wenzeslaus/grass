@@ -2,6 +2,7 @@
 authors:
     - Corey T. White
     - GRASS Development Team
+description: How to set up a GRASS session in Python, run tools, and exchange data with NumPy arrays
 ---
 
 # Python introduction

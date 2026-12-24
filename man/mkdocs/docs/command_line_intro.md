@@ -2,6 +2,7 @@
 authors:
     - Corey T. White
     - GRASS Development Team
+description: How to start GRASS from a shell, run tools as commands, and execute Bash and Python scripts
 ---
 
 # Command Line Introduction

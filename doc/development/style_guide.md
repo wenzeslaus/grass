@@ -1,3 +1,7 @@
+---
+description: Rules for formatting code, writing documentation, and developing tools and addons in C and Python
+---
+
 # GRASS Programming Style Guide
 
 1. [Code Style and Formatting](#code-style-and-formatting)

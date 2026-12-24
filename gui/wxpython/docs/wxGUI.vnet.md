@@ -1,5 +1,5 @@
 ---
-description: wxGUI Vector Network Analysis Tool
+description: How to run network analyses, such as shortest path or nearest centers, interactively in the graphical interface
 index: wxGUI
 keywords: [vector, GUI, network]
 ---

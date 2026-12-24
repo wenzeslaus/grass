@@ -24,6 +24,10 @@ from build import (
 )
 
 CORE_TEXT = """\
+---
+description: List of all tools on one page, grouped by prefix, with a one-line description of each
+---
+
 # Tools
 
 GRASS offers a comprehensive set of tools for geospatial processing, modeling,
@@ -45,6 +49,10 @@ the main tool categories:
 """
 
 ADDONS_TEXT = """\
+---
+description: List of all addon tools on one page with one-line descriptions and how to install them
+---
+
 # Addon Tools
 
 GRASS is free and open source software,

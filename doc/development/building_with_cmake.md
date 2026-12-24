@@ -1,3 +1,7 @@
+---
+description: How to configure, compile, run, and install GRASS using CMake during development, with a comparison to Autotools
+---
+
 # Building GRASS with CMake
 
 This guide covers developer workflows for building GRASS with CMake:

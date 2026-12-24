@@ -1,5 +1,5 @@
 ---
-description: Display drivers
+description: How display tools draw maps to files, which drivers are available, and how to use a custom rendering script
 index: display
 ---
 

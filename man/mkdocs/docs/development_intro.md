@@ -3,6 +3,7 @@ authors:
     - Corey T. White
     - GRASS Development Team
 title: Development Introduction
+description: Where to find the API references, testing guides, and instructions for contributing code and addons
 ---
 
 ## API reference and documentation

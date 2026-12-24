@@ -1,5 +1,5 @@
 ---
-description: Raster data processing in GRASS
+description: Overview of raster maps and tools for import, map algebra, statistics, hydrologic modeling, and compression
 index: raster
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: PostgreSQL Database Driver
-description: PostgreSQL DATABASE DRIVER
+description: How to store attributes of vector maps in PostgreSQL, set the login, and import data from PostGIS
 ---
 
 PostgreSQL database driver enables GRASS to store vector attributes in

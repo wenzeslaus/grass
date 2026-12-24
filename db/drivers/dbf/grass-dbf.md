@@ -1,6 +1,6 @@
 ---
 title: DBF Database Driver
-description: DBF DATABASE DRIVER
+description: How to store attributes of vector maps in DBF files and which subset of SQL is supported
 ---
 
 

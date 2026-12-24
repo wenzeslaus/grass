@@ -1,5 +1,5 @@
 ---
-description: wxGUI Components
+description: List of the components of the graphical interface, such as the Data Catalog and the digitizers, with links to their pages
 index: wxGUI
 keywords: [general, GUI]
 ---

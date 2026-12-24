@@ -2,6 +2,7 @@
 authors:
     - Corey T. White
     - GRASS Development Team
+description: How to show GRASS data in Jupyter notebooks as static maps, interactive maps, 3D maps, and animated series
 ---
 
 # Jupyter notebooks introduction

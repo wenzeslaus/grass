@@ -1,5 +1,5 @@
 ---
-description: PostScript DISPLAY DRIVER
+description: How to draw maps to PostScript files and set the paper size, margins, and orientation
 ---
 
 # PostScript DISPLAY DRIVER

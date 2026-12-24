@@ -1,5 +1,5 @@
 ---
-description: wxGUI 3D View Mode
+description: How to view surfaces, vector data, and 3D rasters in the 3D view of the graphical interface
 index: wxGUI
 keywords: [display, GUI, visualization, graphics, raster, vector, raster3d]
 

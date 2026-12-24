@@ -1,5 +1,5 @@
 ---
-description: wxGUI Interactive Scatter Plot Tool
+description: How to explore groups of raster bands using scatter plots linked with the map display
 index: wxGUI
 keywords: [display, GUI, imagery, scatterplot, plot]
 ---

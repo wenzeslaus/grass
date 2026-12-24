@@ -1,5 +1,5 @@
 ---
-description: Environment variables and GRASS session variables
+description: List of variables which configure rendering, memory, number of threads, and other behavior of GRASS
 ---
 
 # Environment variables and GRASS session variables

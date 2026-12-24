@@ -2,6 +2,7 @@
 authors:
     - Linda Karlovska
     - GRASS Development Team
+description: How to start and manage Jupyter notebooks from the graphical interface, including troubleshooting
 ---
 
 # Using Jupyter Notebooks from GUI

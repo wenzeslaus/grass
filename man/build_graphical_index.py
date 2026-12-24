@@ -68,7 +68,13 @@ def main(ext):
         title = "Graphical index"
         if ext == "html":
             title = f"GRASS {grass_version} Reference Manual - {title}"
-        output.write(header1_tmpl.substitute(title=title))
+        output.write(
+            header1_tmpl.substitute(
+                title=title,
+                description="Groups of tools as images which link to a gallery"
+                " of each group",
+            )
+        )
         output.write(header_graphical_index_tmpl)
         if ext == "html":
             output.write('<ul class="img-list">\n')

@@ -1,5 +1,5 @@
 ---
-description: Support for landscape index calculations on raster
+description: How to write a new landscape index for the r.li tools using functions of the r.li.daemon library
 ---
 
 # Support for landscape index calculations on raster

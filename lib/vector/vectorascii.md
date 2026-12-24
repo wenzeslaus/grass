@@ -1,5 +1,5 @@
 ---
-description: GRASS ASCII vector format specification
+description: Structure of the text format read by v.in.ascii and written by v.out.ascii, with points, lines, boundaries, and other features
 index: vector
 ---
 

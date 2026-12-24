@@ -113,7 +113,13 @@ def build_topics(ext):
         title = "Topics index"
         if ext == "html":
             title = f"GRASS {grass_version} Reference Manual - {title}"
-        topicsfile.write(header1_tmpl.substitute(title=title))
+        topicsfile.write(
+            header1_tmpl.substitute(
+                title=title,
+                description="List of topics, such as hydrology or interpolation, each"
+                " linked to a list of its tools",
+            )
+        )
         topicsfile.write(headertopics_tmpl)
 
         for key, values in sorted(keywords.items(), key=lambda s: s[0].lower()):
@@ -129,7 +135,12 @@ def build_topics(ext):
                         )
                     )
                 if ext == "md":
-                    keyfile.write("---\nhide:\n  - toc\n---\n\n")
+                    topic = key.replace("_", " ")
+                    keyfile.write(
+                        f"---\ndescription: List of tools for the topic {topic}"
+                        " with a one-line description of each\n"
+                        "hide:\n  - toc\n---\n\n"
+                    )
                 keyfile.write(headerkey_tmpl.substitute(keyword=key.replace("_", " ")))
                 num_modules = 0
                 for mod, desc in sorted(values.items()):

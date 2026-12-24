@@ -1,6 +1,6 @@
 ---
 title: MySQL Database Driver
-description: MySQL DATABASE DRIVER
+description: How to store attributes of vector maps on a MySQL server, with connection options, data types, and privileges
 ---
 
 MySQL database driver enables GRASS to store vector attributes in MySQL
