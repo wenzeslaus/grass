@@ -338,15 +338,21 @@ called location). When the two differ, the points are reprojected to the
 project's CRS during the import. The **-w** flag, which used to be
 required to allow the reprojection, is deprecated and has no effect.
 
+When the file has no CRS metadata (for example, a text file) or when the
+metadata is known to be wrong, use the **input_srs** option to provide
+the CRS of the input. It is used instead of the file metadata for all
+input files. Without a CRS from the metadata or from **input_srs**, the
+import fails.
+
 The **-o** flag skips the CRS check and assumes that the input is
-already in the project's CRS. Use it when the file has no CRS metadata
-or when the metadata is known to be wrong; without it, the import of a
-file without CRS metadata fails.
+already in the project's CRS (the points are not reprojected and
+**input_srs** is ignored).
 
 The extent printed with the **-g** flag is reprojected as well, so that
 it matches the CRS of the current project and can be passed directly to
 *[g.region](g.region.md)*. For a file without CRS metadata, the extent
-is printed as stored in the file and a warning is issued.
+is printed as stored in the file and a warning is issued, unless the CRS
+is provided by **input_srs**.
 
 ### Memory consumption
 

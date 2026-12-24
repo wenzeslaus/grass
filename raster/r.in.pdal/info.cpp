@@ -22,10 +22,11 @@ extern "C" {
 #ifdef R_IN_PDAL_USE_NOSRS
 void get_extent(struct StringList *infiles, double *min_x, double *max_x,
                 double *min_y, double *max_y, double *min_z, double *max_z,
-                bool nosrs)
+                const pdal::SpatialReference &input_srs, bool nosrs)
 #else
 void get_extent(struct StringList *infiles, double *min_x, double *max_x,
-                double *min_y, double *max_y, double *min_z, double *max_z)
+                double *min_y, double *max_y, double *min_z, double *max_z,
+                const pdal::SpatialReference &input_srs)
 #endif
 {
     pdal::StageFactory factory;
@@ -60,7 +61,8 @@ void get_extent(struct StringList *infiles, double *min_x, double *max_x,
         catch (const std::exception &err) {
             G_fatal_error(_("PDAL error: %s"), err.what());
         }
-        spatial_reference = las_reader.getSpatialReference();
+        spatial_reference =
+            input_srs.empty() ? las_reader.getSpatialReference() : input_srs;
         std::string dataset_wkt = spatial_reference.getWKT();
         bool proj_match = is_wkt_projection_same_as_loc(dataset_wkt.c_str());
 
@@ -216,17 +218,21 @@ void get_reprojected_extent(pdal::SpatialReference &spatial_reference,
 }
 
 #ifdef R_IN_PDAL_USE_NOSRS
-void print_extent(struct StringList *infiles, bool nosrs)
+void print_extent(struct StringList *infiles,
+                  const pdal::SpatialReference &input_srs, bool nosrs)
 #else
-void print_extent(struct StringList *infiles)
+void print_extent(struct StringList *infiles,
+                  const pdal::SpatialReference &input_srs)
 #endif
 {
     double min_x, max_x, min_y, max_y, min_z, max_z;
 
 #ifdef R_IN_PDAL_USE_NOSRS
-    get_extent(infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z, nosrs);
+    get_extent(infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z,
+               input_srs, nosrs);
 #else
-    get_extent(infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
+    get_extent(infiles, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z,
+               input_srs);
 #endif
     fprintf(stdout, "n=%f s=%f e=%f w=%f b=%f t=%f\n", max_y, min_y, max_x,
             min_x, min_z, max_z);

@@ -375,16 +375,22 @@ CRS during the import. The <b>-w</b> flag, which used to be required to allow
 the reprojection, is deprecated and has no effect.
 
 <p>
+When the file has no CRS metadata (for example, a text file) or when the
+metadata is known to be wrong, use the <b>input_srs</b> option to provide the
+CRS of the input. It is used instead of the file metadata for all input files.
+Without a CRS from the metadata or from <b>input_srs</b>, the import fails.
+
+<p>
 The <b>-o</b> flag skips the CRS check and assumes that the input is already
-in the project's CRS. Use it when the file has no CRS metadata or when the
-metadata is known to be wrong; without it, the import of a file without CRS
-metadata fails.
+in the project's CRS (the points are not reprojected and <b>input_srs</b> is
+ignored).
 
 <p>
 The extent printed with the <b>-g</b> flag is reprojected as well, so that it
 matches the CRS of the current project and can be passed directly to
 <a href="g.region.html">g.region</a>. For a file without CRS metadata, the
-extent is printed as stored in the file and a warning is issued.
+extent is printed as stored in the file and a warning is issued, unless the
+CRS is provided by <b>input_srs</b>.
 
 <!--
 <h3>LAS file import preparations</h3>
