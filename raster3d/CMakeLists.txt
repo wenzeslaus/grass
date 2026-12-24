@@ -80,8 +80,18 @@ build_program_in_subdir(r3.out.ascii DEPENDS grass_gis grass_raster3d)
 
 build_program_in_subdir(r3.out.bin DEPENDS grass_gis grass_raster3d)
 
+# V5D files are big endian. The tools swap bytes when LITTLE is defined.
+set(v5d_DEFS)
+if(NOT CMAKE_C_BYTE_ORDER STREQUAL "BIG_ENDIAN")
+    set(v5d_DEFS "-DLITTLE")
+endif()
+
 if(NOT MSVC)
-    build_program_in_subdir(r3.out.v5d DEPENDS grass_gis grass_raster3d ${LIBM})
+    build_program_in_subdir(
+        r3.out.v5d
+        DEPENDS ${LIBM} grass_gis grass_raster3d
+        DEFS ${v5d_DEFS}
+    )
 endif()
 
 build_program_in_subdir(r3.retile DEPENDS grass_gis grass_raster grass_raster3d)
@@ -131,5 +141,9 @@ build_program_in_subdir(
 
 # mode_t is not available on msvc. Discuss
 if(NOT MSVC)
-    build_program_in_subdir(r3.in.v5d DEPENDS grass_gis grass_raster3d ${LIBM})
+    build_program_in_subdir(
+        r3.in.v5d
+        DEPENDS ${LIBM} grass_gis grass_raster3d
+        DEFS ${v5d_DEFS}
+    )
 endif()
