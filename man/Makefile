@@ -29,6 +29,7 @@ DSTFILES := \
 	$(MDDIR)/source/grass_icon.png \
 	$(MDDIR)/source/favicon.ico \
 	$(MDDIR)/source/grassdocs.css \
+	$(MDDIR)/source/mathjax.js \
 	$(MDDIR)/scripts/grass_markdown.py \
 	$(MDDIR)/source/index.md \
 	$(MDDIR)/overrides/main.html \
@@ -289,6 +290,9 @@ $(MDDIR)/source/favicon.ico: favicon.ico
 	$(INSTALL_DATA) $< $@
 
 $(MDDIR)/source/grassdocs.css: mkdocs/grassdocs.css
+	$(INSTALL_DATA) $< $@
+
+$(MDDIR)/source/mathjax.js: mkdocs/mathjax.js
 	$(INSTALL_DATA) $< $@
 
 $(MDDIR)/source/keywords.md: mkdocs/keywords.md
