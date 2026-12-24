@@ -59,6 +59,12 @@ struct rule {
 
 static struct vector rules = {.elsize = sizeof(struct rule), .increment = 50};
 
+static const char *const rule_types[] = {"exclusive", "required",
+                                         "requires",  "requires-all",
+                                         "excludes",  "collective"};
+
+static char *get_name(const void *p);
+
 /*! \brief Set generic option rule
 
    Supported rule types:
@@ -70,7 +76,7 @@ static struct vector rules = {.elsize = sizeof(struct rule), .increment = 50};
    - RULE_COLLECTIVE
 
    All types except RULE_REQUIRED describe a relation, so a rule of these
-   types with only one option says nothing and is ignored.
+   types with only one option says nothing. It is ignored with a warning.
 
    \param type rule type
    \param nopts number of options in the array
@@ -80,8 +86,14 @@ void G_option_rule(int type, int nopts, void **opts)
 {
     struct rule rule;
 
-    if (type != RULE_REQUIRED && nopts < 2)
+    if (type != RULE_REQUIRED && nopts < 2) {
+        /* A name which g.parser did not find is NULL and already reported. */
+        if (nopts == 1 && opts[0])
+            G_warning(_("Bug in UI description. Rule '%s' with only one "
+                        "option or flag <%s> has no effect"),
+                      rule_types[type], get_name(opts[0]));
         return;
+    }
 
     rule.type = type;
     rule.count = nopts;
@@ -554,10 +566,6 @@ const struct Option *G__first_required_option_from_rules(void)
     }
     return NULL;
 }
-
-static const char *const rule_types[] = {"exclusive", "required",
-                                         "requires",  "requires-all",
-                                         "excludes",  "collective"};
 
 /*! \brief Describe option rules in XML format (internal use only)
 
