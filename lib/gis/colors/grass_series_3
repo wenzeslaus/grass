@@ -1,0 +1,11 @@
+# Three GRASS brand colors for 3 classes, light to dark
+# The series colors of grass.benchmark figures, evenly spaced in OKLab
+# lightness. Meant for maps with 3 consecutive values. Each color
+# covers an equal band around its value, so the values get their colors
+# exactly and the table shows as steps.
+0% 110:208:121
+24.9999% 110:208:121
+25.0001% 7:135:56
+74.9999% 7:135:56
+75.0001% 0:57:63
+100% 0:57:63

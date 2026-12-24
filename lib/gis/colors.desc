@@ -16,6 +16,14 @@ fahrenheit: blue to red for Fahrenheit temperature
 forest_cover: percentage of forest cover
 gdd: accumulated growing degree days
 grass: GRASS green (perceptually uniform)
+grass_brand: GRASS brand colors, blue to green (even lightness steps)
+grass_brand_wide: GRASS brand colors, dark blue to light green (even lightness steps, wider range)
+grass_series_1: one GRASS brand color (plot series color)
+grass_series_2: two GRASS brand colors for classes, light to dark (plot series colors)
+grass_series_3: three GRASS brand colors for classes, light to dark (plot series colors)
+grass_series_4: four GRASS brand colors for classes, light to dark (plot series colors)
+grass_series_5: five GRASS brand colors for classes, light to dark (plot series colors)
+grass_series_6: six GRASS brand colors for classes, light to dark (plot series colors)
 greens: white to green
 grey: grey scale
 grey1.0: grey scale for raster values between 0.0-1.0
