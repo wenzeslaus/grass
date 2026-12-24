@@ -18,6 +18,27 @@
 
 #include "r3gradient_structs.h"
 
+/* Read a block of cells of the current region starting at x0, y0, z0.
+ * Cells outside of the region are null. */
+static void read_block(RASTER3D_Map *map, const RASTER3D_Region *region, int x0,
+                       int y0, int z0, RASTER3D_Array_double *block)
+{
+    int x, y, z;
+
+    for (z = z0; z < z0 + block->sz; z++)
+        for (y = y0; y < y0 + block->sy; y++)
+            for (x = x0; x < x0 + block->sx; x++) {
+                double *value =
+                    &RASTER3D_ARRAY_ACCESS(block, x - x0, y - y0, z - z0);
+
+                if (x < 0 || y < 0 || z < 0 || x >= region->cols ||
+                    y >= region->rows || z >= region->depths)
+                    Rast3d_set_null_value(value, 1, DCELL_TYPE);
+                else
+                    *value = Rast3d_get_double(map, x, y, z);
+            }
+}
+
 int main(int argc, char *argv[])
 {
     struct Option *input_opt, *output_opt, *block_opt;
@@ -208,8 +229,8 @@ int main(int argc, char *argv[])
                 blocks[j].dx.sz = blocks[j].dy.sz = blocks[j].dz.sz = n_z;
 
                 /* read */
-                Rast3d_get_block(input, start_x, start_y, start_z, n_x, n_y,
-                                 n_z, blocks[j].input.array, DCELL_TYPE);
+                read_block(input, &region, start_x, start_y, start_z,
+                           &blocks[j].input);
                 if ((j + 1) == N || i == max_i - 1) {
 
                     /* compute gradient */
