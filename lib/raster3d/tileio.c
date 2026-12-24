@@ -79,6 +79,9 @@ void *Rast3d_get_tile_ptr(RASTER3D_Map *map, int tileIndex)
 {
     void *ptr;
 
+    /* Loading this tile can replace the last one in memory. */
+    map->lastTile = NULL;
+
     if ((tileIndex >= map->nTiles) || (tileIndex < 0)) {
         Rast3d_error("Rast3d_get_tile_ptr: tileIndex out of range");
         return NULL;
@@ -103,6 +106,31 @@ void *Rast3d_get_tile_ptr(RASTER3D_Map *map, int tileIndex)
     }
 
     return map->data;
+}
+
+/*---------------------------------------------------------------------------*/
+
+/* Get the tile with the cell x, y, z and the offset of the cell in the tile
+ * with Rast3d_get_tile_ptr(), and keep the tile for the next call of
+ * get_cell_tile(). Returns NULL if the tile cannot be loaded. */
+void *Rast3d__load_cell_tile(RASTER3D_Map *map, int x, int y, int z,
+                             int *offset)
+{
+    int xTile = x / map->tileX;
+    int yTile = y / map->tileY;
+    int zTile = z / map->tileZ;
+    void *tile = Rast3d_get_tile_ptr(
+        map, Rast3d_tile2tile_index(map, xTile, yTile, zTile));
+
+    map->lastTile = tile;
+    map->lastTileX = xTile * map->tileX;
+    map->lastTileY = yTile * map->tileY;
+    map->lastTileZ = zTile * map->tileZ;
+
+    *offset = (z - map->lastTileZ) * map->tileXY +
+              (y - map->lastTileY) * map->tileX + (x - map->lastTileX);
+
+    return tile;
 }
 
 /*---------------------------------------------------------------------------*/
@@ -135,6 +163,8 @@ int Rast3d__remove_tile(RASTER3D_Map *map, int tileIndex)
     if (!map->useCache)
         return 1;
 
+    /* The slot of the tile in the cache is reused. */
+    map->lastTile = NULL;
     if (!Rast3d_cache_remove_elt(map->cache, tileIndex)) {
         Rast3d_error("Rast3d_removeTile: error in Rast3d_cache_remove_elt");
         return 0;

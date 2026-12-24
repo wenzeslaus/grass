@@ -119,4 +119,31 @@ extern void Rast3d_fatal_error_noargs(const char * /* msg */);
     { *east = COL_TO_EASTERN(region, x) *north =             \
           ROW_TO_NORTHERN(region, y) *top = DEPTH_TO_TOP(region, z)}
 
+/*---------------------------------------------------------------------------*/
+
+void *Rast3d__load_cell_tile(RASTER3D_Map *, int, int, int, int *);
+
+/* Get the tile with the cell x, y, z and the offset of the cell in the tile.
+ *
+ * When the cell is in the same tile as the cell of the previous call, neither
+ * the tile index nor the cache is used. This is called for each value, so it is
+ * inline. The unsigned differences are large for cells before the tile.
+ */
+static inline void *get_cell_tile(RASTER3D_Map *map, int x, int y, int z,
+                                  int *offset)
+{
+    if (map->lastTile != NULL) {
+        unsigned int dx = (unsigned int)x - map->lastTileX;
+        unsigned int dy = (unsigned int)y - map->lastTileY;
+        unsigned int dz = (unsigned int)z - map->lastTileZ;
+
+        if (dx < (unsigned int)map->tileX && dy < (unsigned int)map->tileY &&
+            dz < (unsigned int)map->tileZ) {
+            *offset = dz * map->tileXY + dy * map->tileX + dx;
+            return map->lastTile;
+        }
+    }
+    return Rast3d__load_cell_tile(map, x, y, z, offset);
+}
+
 #endif

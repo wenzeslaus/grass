@@ -16,14 +16,13 @@
  */
 int Rast3d_put_float(RASTER3D_Map *map, int x, int y, int z, float value)
 {
-    int tileIndex, offs;
+    int offs;
     float *tile;
 
     if (map->typeIntern == DCELL_TYPE)
         return (Rast3d_put_double(map, x, y, z, (double)value));
 
-    Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
-    tile = (float *)Rast3d_get_tile_ptr(map, tileIndex);
+    tile = (float *)get_cell_tile(map, x, y, z, &offs);
     if (tile == NULL) {
         Rast3d_error("Rast3d_put_float: error in Rast3d_get_tile_ptr");
         return 0;
@@ -50,14 +49,13 @@ int Rast3d_put_float(RASTER3D_Map *map, int x, int y, int z, float value)
  */
 int Rast3d_put_double(RASTER3D_Map *map, int x, int y, int z, double value)
 {
-    int tileIndex, offs;
+    int offs;
     double *tile;
 
     if (map->typeIntern == FCELL_TYPE)
         return (Rast3d_put_float(map, x, y, z, (float)value));
 
-    Rast3d_coord2tile_index(map, x, y, z, &tileIndex, &offs);
-    tile = (double *)Rast3d_get_tile_ptr(map, tileIndex);
+    tile = (double *)get_cell_tile(map, x, y, z, &offs);
     if (tile == NULL) {
         Rast3d_error("Rast3d_put_double: error in Rast3d_get_tile_ptr");
         return 0;

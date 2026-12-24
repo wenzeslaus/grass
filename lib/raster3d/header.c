@@ -450,6 +450,7 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
     }
 
     map->useCache = (cache != RASTER3D_NO_CACHE);
+    map->lastTile = NULL;
 
     map->numLengthIntern = Rast3d_length(map->typeIntern);
     map->numLengthExtern = Rast3d_extern_length(map->type);
