@@ -188,6 +188,18 @@ static void read_depth(RASTER3D_Map *map, const struct input_buffer *buffer,
 
 /* ************************************************************************* */
 
+static void write_depth(RASTER3D_Map *map, const DCELL *values, int z,
+                        int start_row, int end_row)
+{
+    int x, y;
+
+    for (y = start_row; y < end_row; y++)
+        for (x = 0; x < nx; x++)
+            Rast3d_put_double(map, x, y, z, *values++);
+}
+
+/* ************************************************************************* */
+
 /* Get the non-null values in columns from start to the one before end.
    The result of a sum depends on the order of the values, which is by depth,
    row, and column. */
@@ -252,7 +264,7 @@ int main(int argc, char **argv)
     struct GModule *module;
     stat_func *method_fn;
     double quantile;
-    int x, y, z;
+    int y, z;
 
     /* Initialize GRASS */
     G_gisinit(argv[0]);
@@ -341,13 +353,16 @@ int main(int argc, char **argv)
 
     struct input_buffer buffer;
 
-    buffer.depths = window_depths;
+    /* One more depth is read while the threads compute. */
+    buffer.depths = MIN(window_depths + 1, nz);
     buffer.cells_in_depth = (size_t)MIN(band_rows + window_rows - 1, ny) * nx;
     buffer.cells =
         G_malloc(buffer.depths * buffer.cells_in_depth * sizeof(DCELL));
 
-    /* Output of a band in one depth */
-    DCELL *result = G_malloc((size_t)band_rows * nx * sizeof(DCELL));
+    /* Output of a band in the current depth and in the previous one, which is
+       written while the threads compute the current one */
+    size_t cells_in_band = (size_t)band_rows * nx;
+    DCELL *results = G_malloc(2 * cells_in_band * sizeof(DCELL));
 
     int num_bands = (ny + band_rows - 1) / band_rows;
     int band;
@@ -368,10 +383,22 @@ int main(int argc, char **argv)
             for (; num_read < end_z; num_read++)
                 read_depth(input, &buffer, num_read, end_row);
 
-            /* The 3D raster library is not thread safe, so the threads only
-               compute, and one thread reads and writes. */
+            DCELL *result = results + (z % 2) * cells_in_band;
+            const DCELL *previous = results + ((z + 1) % 2) * cells_in_band;
+            int read_ahead = num_read < nz;
+
+            /* The 3D raster library is not thread safe, so only the main thread
+               reads and writes. It joins the other threads after that. */
 #pragma omp parallel private(y) if (threads > 1)
             {
+#pragma omp master
+                {
+                    if (z > 0)
+                        write_depth(output, previous, z - 1, start_y, end_y);
+                    if (read_ahead)
+                        read_depth(input, &buffer, num_read, end_row);
+                }
+
                 const DCELL **rows = G_malloc(rows_in_window * sizeof(DCELL *));
                 DCELL *values = G_malloc(cells_in_window * sizeof(DCELL));
 
@@ -384,17 +411,15 @@ int main(int argc, char **argv)
                 G_free(values);
             }
 
-            const DCELL *value = result;
-
-            for (y = start_y; y < end_y; y++)
-                for (x = 0; x < nx; x++)
-                    Rast3d_put_double(output, x, y, z, *value++);
+            num_read += read_ahead;
         }
+        write_depth(output, results + ((nz - 1) % 2) * cells_in_band, nz - 1,
+                    start_y, end_y);
     }
     G_percent(1, 1, 1);
 
     G_free(buffer.cells);
-    G_free(result);
+    G_free(results);
 
     if (!Rast3d_flush_all_tiles(output))
         G_fatal_error(_("Error flushing tiles"));
