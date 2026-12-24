@@ -7,6 +7,7 @@ import string
 header1_tmpl = string.Template(
     r"""---
 title: ${title}
+description: ${description}
 author: GRASS Development Team
 ---
 

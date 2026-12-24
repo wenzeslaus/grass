@@ -1,5 +1,5 @@
 ---
-description: Performance and large data processing
+description: How to set the nprocs and memory options to process large data and run tools in parallel, including on a cluster
 ---
 
 # Performance and large data processing

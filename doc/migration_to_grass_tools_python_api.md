@@ -1,3 +1,7 @@
+---
+description: How to replace run_command and related grass.script functions with the Tools object from grass.tools
+---
+
 # Migration guide: from *grass.script* command functions to *grass.tools*
 
 ## Overview

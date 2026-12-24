@@ -370,7 +370,13 @@ if __name__ == "__main__":
             name = outfile.name
 
             def write_output(f: IO[str], ext: str) -> None:
-                f.write(header1_tmpl.substitute(title="Standard Parser Options"))
+                f.write(
+                    header1_tmpl.substitute(
+                        title="Standard Parser Options",
+                        description="Predefined options for defining common tool"
+                        " parameters in C and Python, with their default values",
+                    )
+                )
                 f.write(headerpso_tmpl)
                 if ext == "html":
                     f.write(options.html(toptions=args.htmlparams))

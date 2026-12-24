@@ -1,5 +1,5 @@
 ---
-description: HTML DISPLAY DRIVER
+description: How to create HTML image maps which link areas of a vector map to URLs
 ---
 
 # HTML DISPLAY DRIVER

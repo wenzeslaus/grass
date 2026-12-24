@@ -1,5 +1,5 @@
 ---
-description: Image processing in GRASS
+description: Overview of satellite and aerial image processing from import and radiometric correction to classification
 index: imagery
 ---
 

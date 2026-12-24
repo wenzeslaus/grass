@@ -1,5 +1,5 @@
 ---
-description: wxGUI Toolboxes
+description: How to hide, reorder, and add items in the menu of the graphical interface using XML files
 index: wxGUI
 keywords: [general, GUI]
 ---

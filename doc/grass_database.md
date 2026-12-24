@@ -1,5 +1,5 @@
 ---
-description: GRASS Database
+description: Directory structure of a GRASS database with its projects and mapsets, and the role of the PERMANENT mapset
 ---
 
 # GRASS Database

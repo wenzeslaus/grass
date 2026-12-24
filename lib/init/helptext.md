@@ -1,5 +1,5 @@
 ---
-description: GRASS Quickstart
+description: First steps in the graphical interface from the default project to creating a new project and importing data
 ---
 
 # GRASS Quickstart

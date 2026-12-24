@@ -1,5 +1,5 @@
 ---
-description: GRASS startup program
+description: Options and environment variables of the grass command, which starts GRASS or runs a tool or script in a session
 ---
 
 # GRASS startup program

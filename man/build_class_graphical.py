@@ -23,6 +23,7 @@ from build import (
     grass_version,
     replace_file,
     to_title,
+    tool_group_name,
     write_footer,
 )
 from build_html import (
@@ -194,11 +195,24 @@ def generate_page_for_category(
     replace_file(filename)
 
 
+def get_page_description(short_family, module_family):
+    """Return a one-line description of a page for its front matter"""
+    if module_family == "wxGUI":
+        group = "graphical interface components"
+    elif module_family == "guimodules":
+        group = "graphical interface tools (g.gui.*)"
+    else:
+        group = f"{tool_group_name(module_family)} tools ({short_family}.*)"
+    return f"Gallery of {group} with an image and a one-line description of each"
+
+
 def generate_page_for_category_md(
     short_family, module_family, imgs, year, skip_no_image=False
 ):
     filename = module_family + "_graphical.md"
     with open(filename + ".tmp", "w") as output:
+        description = get_page_description(short_family, module_family)
+        output.write(f"---\ndescription: {description}\n---\n\n")
         output.write(graphical_index_style)
 
         if module_family.lower() not in {"general", "postscript"}:

@@ -1,5 +1,5 @@
 ---
-description: Projections and spatial transformations in GRASS
+description: How to reproject raster and vector maps between projects and transform unreferenced maps to a coordinate system
 ---
 
 # Projections and spatial transformations in GRASS

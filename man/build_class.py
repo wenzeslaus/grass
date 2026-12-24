@@ -43,6 +43,8 @@ def build_class(ext):
             f,
             "{} tools".format(to_title(modclass_visible)),
             template=ext,
+            description=f"List of {tool_group_name(modclass_lower)} tools ({cls}.*)"
+            " with a one-line description of each",
         )
         if modclass_lower not in no_intro_page_classes:
             f.write(
@@ -80,6 +82,7 @@ if __name__ == "__main__":
         get_files,
         replace_file,
         to_title,
+        tool_group_name,
         write_footer,
         write_header,
     )

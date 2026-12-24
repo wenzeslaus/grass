@@ -3,6 +3,7 @@ authors:
     - Corey T. White
     - GRASS Development Team
 title: Getting Started
+description: Start page of the GRASS documentation with links to the tools, interfaces, key concepts, and development guides
 ---
 
 ## What is GRASS?

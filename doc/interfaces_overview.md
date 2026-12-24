@@ -2,6 +2,7 @@
 authors:
     - Corey T. White
     - GRASS Development Team
+description: Short examples of using GRASS from the command line, Python, Jupyter notebooks, and the graphical interface
 ---
 
 # Interfaces overview

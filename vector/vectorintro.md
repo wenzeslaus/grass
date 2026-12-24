@@ -1,5 +1,5 @@
 ---
-description: Vector data processing in GRASS
+description: Overview of vector topology, attributes, editing, overlays, network analysis, interpolation, and lidar processing
 index: vector
 ---
 

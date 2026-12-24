@@ -1,5 +1,5 @@
 ---
-description: GRASS Projects
+description: How to create projects and mapsets, import or link data, and use maps from other mapsets
 ---
 
 # GRASS projects

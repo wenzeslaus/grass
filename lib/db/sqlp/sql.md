@@ -1,5 +1,5 @@
 ---
-description: SQL support in GRASS
+description: List of database drivers with rules for table and column names and examples of queries of attribute data
 ---
 
 # SQL support in GRASS

@@ -1,6 +1,6 @@
 ---
 title: ODBC Database Driver
-description: ODBC DATABASE DRIVER
+description: How to connect attributes of vector maps to other databases through ODBC on Windows and Linux
 ---
 
 Communication between GRASS and ODBC database for attribute management:

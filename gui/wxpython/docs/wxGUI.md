@@ -1,5 +1,5 @@
 ---
-description: wxGUI
+description: Overview of the graphical interface with its windows, toolbars, and keyboard shortcuts
 ---
 
 # wxGUI

@@ -1,5 +1,5 @@
 ---
-description: PNG DISPLAY DRIVER
+description: How to draw maps to PNG, PPM, or BMP files using the driver which replaces Cairo when it is not available
 ---
 
 # PNG DISPLAY DRIVER

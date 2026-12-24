@@ -1,5 +1,5 @@
 ---
-description: wxGUI Module dialogs
+description: How the graphical dialogs of tools are organized into tabs, flags, and input fields
 index: wxGUI
 keywords: [general, GUI]
 ---

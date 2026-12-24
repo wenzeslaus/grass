@@ -1,6 +1,6 @@
 ---
 title: SQLite Database Driver
-description: SQLite DATABASE DRIVER
+description: How to store attributes of vector maps in SQLite, the default database, and avoid lost updates when tools write in parallel
 ---
 
 The SQLite driver is the default DBMI backend.

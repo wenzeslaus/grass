@@ -1,3 +1,7 @@
+---
+description: How to contribute to the GRASS source code with Git and GitHub, from the first setup to updating a pull request
+---
+
 # Guide to contributing on GitHub
 
 This guide covers contributing to the GRASS source,

@@ -1,5 +1,5 @@
 ---
-description: 3D raster data in GRASS
+description: Overview of 3D raster maps and tools for import, interpolation, analysis, conversion, and visualization
 index: raster3d
 ---
 
