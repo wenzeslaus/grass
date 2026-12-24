@@ -25,8 +25,6 @@ import grass.script.array as garray
 from grass.exceptions import CalledModuleError
 from grass.tools import Tools
 
-pytestmark = pytest.mark.detailed
-
 # Larger than any depth the simulation reaches, so the diffusion does not
 # depend on the depth.
 NO_DEPTH_FEEDBACK = {"hmax": 1e6}
@@ -72,6 +70,7 @@ def test_same_seed_gives_same_depth(session):
     assert np.array_equal(first, second)
 
 
+@pytest.mark.detailed
 def test_different_seeds_give_different_depth(session):
     """Runs with different seeds give different water depths."""
     first = simulate_depth(session, seed=1)
@@ -79,6 +78,7 @@ def test_different_seeds_give_different_depth(session):
     assert not np.array_equal(first, second)
 
 
+@pytest.mark.detailed
 def test_generated_seed_is_the_seed_option(session):
     """Without a seed, GRASS_RANDOM_SEED gives what the seed option gives."""
     env = session.env.copy()
@@ -90,6 +90,7 @@ def test_generated_seed_is_the_seed_option(session):
     assert np.array_equal(generated, given)
 
 
+@pytest.mark.detailed
 def test_old_option_name_is_renamed(session):
     """The old name random_seed is accepted with a warning and means seed."""
     tools = Tools(session=session, consistent_return_value=True)
@@ -103,6 +104,7 @@ def test_old_option_name_is_renamed(session):
     assert np.array_equal(result.arrays.depth, simulate_depth(session, seed=3))
 
 
+@pytest.mark.detailed
 def test_generated_seed_is_recorded(session):
     """A run without a seed records the seed it used, and the seed repeats it."""
     tools = Tools(session=session)
@@ -114,6 +116,7 @@ def test_generated_seed_is_recorded(session):
     assert np.array_equal(repeated, generated)
 
 
+@pytest.mark.detailed
 def test_deprecated_flag_generates_a_seed(session):
     """The deprecated -s flag still gives what GRASS_RANDOM_SEED says."""
     env = session.env.copy()
@@ -131,6 +134,7 @@ def test_seed_and_flag_are_exclusive(session):
         simulate_depth(session, seed=1, flags="s")
 
 
+@pytest.mark.detailed
 @pytest.mark.parametrize("nprocs", [2, 4])
 def test_depth_does_not_depend_on_nprocs_below_hmax(session, nprocs):
     """The depth is identical with any number of threads while it stays below hmax.
@@ -143,6 +147,7 @@ def test_depth_does_not_depend_on_nprocs_below_hmax(session, nprocs):
     assert np.array_equal(parallel, serial)
 
 
+@pytest.mark.detailed
 @pytest.mark.parametrize("nprocs", [2, 4])
 def test_walkers_do_not_depend_on_nprocs(session, nprocs):
     """Walkers end at the same positions with any number of threads."""
@@ -183,6 +188,7 @@ def test_walkers_do_not_depend_on_nprocs_with_mask(session):
     assert np.array_equal(parallel, serial)
 
 
+@pytest.mark.detailed
 def test_walkers_depend_on_seed(session):
     """The walker comparison above can detect a difference."""
     first = simulate_walkers(session, "walkers_seed_5", seed=5, **NO_DEPTH_FEEDBACK)

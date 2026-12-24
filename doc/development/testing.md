@@ -190,7 +190,8 @@ The CI runs all tests without the `detailed` marker for every pull request
 on all platforms, so these tests need to stay few and fast. They cover the
 main behavior of each feature, tested once. Tests which go further, such as
 the same check for every value of an option or every number of threads, get
-the `detailed` marker, for the whole file or for one test:
+the `detailed` marker, for the whole file or for one test. A test which is the
+only one reaching some part of the code stays without the marker.
 
 ```python
 pytestmark = pytest.mark.detailed

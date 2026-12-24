@@ -8,8 +8,6 @@ import pytest
 import grass.script as gs
 from grass.tools import Tools
 
-pytestmark = pytest.mark.detailed
-
 SIZE = 21
 # Walkers start in the middle of a bowl, far enough from the edges that
 # diffusion does not take any of them out of the region. The total of the
@@ -55,6 +53,7 @@ def total_water(depth):
     return np.sum(depth.astype(np.float64) ** (5 / 3))
 
 
+@pytest.mark.detailed
 def test_total_does_not_depend_on_nprocs(session):
     """No water is lost when walkers are processed by several threads.
 
@@ -68,6 +67,7 @@ def test_total_does_not_depend_on_nprocs(session):
     assert multiple == pytest.approx(single, rel=1e-6)
 
 
+@pytest.mark.detailed
 def test_all_walkers_move_with_nprocs(session):
     """Every walker is simulated whatever the number of threads.
 
