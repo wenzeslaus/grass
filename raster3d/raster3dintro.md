@@ -88,8 +88,8 @@ the **-z** flag) may be a choice to first import the 3D points as vector
 points and the convert them to 3D raster (see below).
 
 Import of 3D (LiDAR) points and their statistics can be done using
-[r3.in.lidar](r3.in.lidar.md) for LiDAR data and
-[r3.in.xyz](r3.in.xyz.md) for CSV and other ASCII text formats.
+[r3.in.pdal](r3.in.pdal.md) or [r3.in.lidar](r3.in.lidar.md) for LiDAR
+data and [r3.in.xyz](r3.in.xyz.md) for CSV and other ASCII text formats.
 
 ### Conversion from 3D vector points
 
