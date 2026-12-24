@@ -1,26 +1,15 @@
 #include "vizual.h"
 #include <grass/raster3d.h>
 
-#define NO_RESAMPLE
-
+/* Read one level of the current region. */
 int r3read_level(void *g3map, RASTER3D_Region *g3reg G_UNUSED,
                  file_info *Headfax, float *data, int n_lev)
 {
-#ifdef NO_RESAMPLE
-    Rast3d_get_block(g3map, 0, 0, n_lev, Headfax->xdim, Headfax->ydim, 1,
-                     (char *)data, FCELL_TYPE);
-#else
-    /* Rast3d_getBlockRegion might be handy */
-    /*
-       Rast3d_getAllignedVolume (map, originNorth, originWest, originBottom,
-       lengthNorth, lengthWest, lengthBottom,
-       nx, ny, nz, volumeBuf, type);
-     */
-    Rast3d_getAllignedVolume(
-        g3map, g3reg->north, g3reg->west, g3reg->top - n_lev * g3reg->tb_res,
-        g3reg->north - g3reg->south, g3reg->east - g3reg->west, g3reg->tb_res,
-        Headfax->xdim, Headfax->ydim, 1, (char *)data, FCELL_TYPE);
-#endif
+    int x, y;
+
+    for (y = 0; y < Headfax->ydim; y++)
+        for (x = 0; x < Headfax->xdim; x++)
+            *data++ = Rast3d_get_float(g3map, x, y, n_lev);
 
     return 0;
 }

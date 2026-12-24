@@ -165,12 +165,6 @@ int main(int argc, char *argv[])
         G_fatal_error(_("Unable to read range of 3D raster map <%s>"),
                       name->answer);
 
-    /* TODO: look at this - should use current 3dregion rather than
-       region represented by original 3dgrid file */
-    /*
-       Rast3d_get_region_struct_map (g3map, &g3reg);
-     */
-
     /* DONT USE Headfax any more ?
        g3read_header(&Headfax);
      */
