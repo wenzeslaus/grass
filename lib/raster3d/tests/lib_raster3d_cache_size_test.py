@@ -46,6 +46,9 @@ rows, cols, depths = [int(value) for value in sys.argv[1:4]]
 G_gisinit("test")
 r3.Rast3d_init_defaults()
 r3.Rast3d_set_tile_dimension(16, 16, 8)
+for call in sys.argv[5:]:
+    name, value = call.split("=")
+    getattr(r3, name)(int(value))
 
 region = r3.RASTER3D_Region()
 region.north, region.south = rows, 0
@@ -111,15 +114,18 @@ def test_univar_reads_values(cache_env):
     assert result["sum"] == pytest.approx(np.nansum(values), rel=1e-12)
 
 
-def cache_size(session, tmp_path, shape, cache="RASTER3D_USE_CACHE_DEFAULT", env=None):
+def cache_size(
+    session, tmp_path, shape, cache="RASTER3D_USE_CACHE_DEFAULT", env=None, calls=()
+):
     """Return number of tiles in the cache of a new map (0 without a cache)
 
+    Library functions in calls (name=value) are called before opening the map.
     Runs in a subprocess because the library reads the environment only once.
     """
     script = tmp_path / "cache_size.py"
     script.write_text(CACHE_SIZE_SCRIPT, encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, str(script), *map(str, shape), cache],
+        [sys.executable, str(script), *map(str, shape), cache, *calls],
         env=session.env | (env or {}),
         capture_output=True,
         text=True,
@@ -159,3 +165,43 @@ def test_cache_of_map_with_small_layer(session, tmp_path, shape, expected):
 def test_environment_variables_set_cache_size(session, tmp_path, env, expected):
     """The variables decide for a map with 10000 tiles in each of 2 layers"""
     assert cache_size(session, tmp_path, (1600, 1600, 16), env=env) == expected
+
+
+CACHE_CODES = [
+    "RASTER3D_USE_CACHE_DEFAULT",
+    "RASTER3D_USE_CACHE_XY",
+    "RASTER3D_USE_CACHE_XYZ",
+]
+
+
+@pytest.mark.parametrize("cache", CACHE_CODES)
+def test_cache_holds_one_layer(session, tmp_path, cache):
+    """The cache has one of the two layers, 10000 tiles (156 MiB)"""
+    assert cache_size(session, tmp_path, (1600, 1600, 16), cache=cache) == 10000
+
+
+@pytest.mark.parametrize("cache", CACHE_CODES)
+def test_cache_with_layer_over_limit(session, tmp_path, cache):
+    """The cache is 1024 tiles when a layer has 19600
+
+    These are 16 MiB and over 300 MiB, the current default limits.
+    """
+    assert cache_size(session, tmp_path, (2240, 2240, 16), cache=cache) == 1024
+
+
+def test_limit_variable_replaces_default_limits(session, tmp_path):
+    """The limit from the variable is used when smaller or larger than default"""
+    for limit, expected in [(4000, 4000), (19600, 19600), (30000, 19600)]:
+        env = {"RASTER3D_MAX_CACHE_SIZE": str(limit * TILE_BYTES)}
+        size = cache_size(session, tmp_path, (2240, 2240, 16), env=env)
+        assert size == expected, limit
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [("Rast3d_set_cache_size=5", 5), (f"Rast3d_set_cache_limit={64 * TILE_BYTES}", 64)],
+)
+def test_functions_set_cache_size(session, tmp_path, call, expected):
+    """Values set by a tool replace the defaults as the variables do"""
+    size = cache_size(session, tmp_path, (1600, 1600, 16), calls=[call])
+    assert size == expected

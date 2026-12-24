@@ -23,6 +23,14 @@ size of the tiles can be specified at import time with a given import
 module such as [r3.in.ascii](r3.in.ascii.md) or the data can be retiled
 using [r3.retile](r3.retile.md) after import or creation.
 
+Each open 3D raster map keeps recently used tiles in memory. By default,
+this is at most 16 MiB, or one horizontal layer of tiles if the layer
+needs more, but not over 300 MiB. For a map with a larger layer, 16 MiB
+are used and processing is slower. A tool which uses several large maps,
+such as [r3.mapcalc](r3.mapcalc.md), needs this memory for each of them.
+The environment variable `RASTER3D_MAX_CACHE_SIZE` changes the limit (see
+[variables](variables.md)).
+
 ![3D raster map coordinate system](raster3d_layout.png)  
 *The 3D raster map coordinate system and the internal tile layout of the
 RASTER3D library*
