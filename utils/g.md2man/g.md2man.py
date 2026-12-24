@@ -55,6 +55,47 @@ def transform_tabs(nodes):
     return out
 
 
+def split_lines(content):
+    """Split the content of a paragraph at line breaks"""
+    lines = [[]]
+    for node in content:
+        if is_tag(node, "br"):
+            lines.append([])
+        else:
+            lines[-1].append(node)
+    return lines
+
+
+def is_parameter_list(node):
+    """Tell the generated list of parameters from a list written by hand
+
+    Every item of the generated list starts with the parameter in bold.
+    """
+    return is_tag(node, "ul") and all(
+        content and is_tag(content[0], "b") for _tag, _attrs, content in node[2]
+    )
+
+
+def parameters_to_definition_list(node):
+    """Convert the generated list of parameters to a definition list
+
+    An item of the list has the parameter on its first line, followed by lines
+    with its description and by a nested list of values with their
+    descriptions. A definition list gives the parameters hanging indents,
+    which is how man pages usually show them.
+    """
+    body = []
+    for _tag, _attrs, content in node[2]:
+        text = [item for item in content if not is_tag(item, "ul")]
+        parameter, *lines = split_lines(text)
+        for item in content:
+            if is_tag(item, "ul"):
+                lines.extend(value for _tag, _attrs, value in item[2])
+        body.append(("dt", [], parameter))
+        body.extend(("dd", [], line) for line in lines)
+    return ("dl", [], body)
+
+
 def expand_tabs(tabs):
     has_cli = any(dict(attrs).get("title") == CLI_TAB_TITLE for _, attrs, _ in tabs)
     out = []
@@ -69,6 +110,11 @@ def expand_tabs(tabs):
             sys.stderr.write(f"warning: unexpected tab in generated group: {title}\n")
         if not has_cli:
             out.append(("h4", [], [title]))
+        elif title == CLI_TAB_TITLE:
+            body = [
+                parameters_to_definition_list(node) if is_parameter_list(node) else node
+                for node in body
+            ]
         out.extend(transform_tabs(body))
     return out
 

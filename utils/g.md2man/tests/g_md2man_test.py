@@ -13,6 +13,7 @@ sys.path.insert(0, str(TOOL_DIR))
 
 import gmd  # noqa: E402
 
+# A dollar sign stands for the two spaces which make a line break.
 TOOL_PAGE = """\
 ---
 name: r.example
@@ -50,16 +51,20 @@ Computes examples from a raster map.
 
 === "Command line"
 
-    **input**=*name* **[required]**
-    &nbsp;&nbsp;&nbsp;&nbsp;Name of input raster map
-    &nbsp;&nbsp;&nbsp;&nbsp;Default: *none*
-    **-a**
-    &nbsp;&nbsp;&nbsp;&nbsp;Align region
+    - **input**=*name* **[required]**$
+      Name of input raster map$
+      Default: *none*
+    - **method**=*string*$
+      Allowed values: *fast, slow*
+        - **fast**: Fast method
+        - **slow**: Slow method
+    - **-a**$
+      Align region
 
 === "Python (grass.tools)"
 
-    **input** : str, *required*
-    &nbsp;&nbsp;&nbsp;&nbsp;Name of input raster map
+    - **input** : str, *required*$
+      Name of input raster map
 
 ## DESCRIPTION
 
@@ -69,7 +74,7 @@ Computes examples from a raster map.
 ## SEE ALSO
 
 *[r.mapcalc](r.mapcalc.md)*
-"""
+""".replace("$", "  ")
 
 
 def convert(md_text, tmp_path, filename="r.example.md"):
@@ -128,6 +133,20 @@ def test_parameter_definition_list(tool_page):
     assert '.IP "\\fBinput\\fR=\\fIname\\fR \\fB[required]\\fR" 4m' in tool_page
     assert "Name of input raster map" in tool_page
     assert "Default: \\fInone\\fR" in tool_page
+    # A value description is a line of its parameter, not a list item.
+    assert '.IP "\\fBmethod\\fR=\\fIstring\\fR" 4m' in tool_page
+    assert "\n.br\n\\fBfast\\fR: Fast method\n.br\n" in tool_page
+    assert '.IP "\\fB\\-a\\fR" 4m' in tool_page
+    assert "\\(bu" not in tool_page  # codespell:ignore bu
+
+
+def test_handwritten_list_in_command_line_tab(tmp_path):
+    # Tabs in hand-written examples can have the same title as the generated
+    # tabs, but a list there is not a list of parameters.
+    md = '=== "Command line"\n\n    - First step\n    - Then use **-a**\n'
+    result = convert(md, tmp_path)
+    assert result.count(".IP \\(bu 4n") == 2  # codespell:ignore bu
+    assert "First step" in result
 
 
 def test_code_block(tool_page):

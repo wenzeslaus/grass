@@ -317,6 +317,12 @@
   margin: 1.6em 0 .8em;
 }
 
+/* Values and flags in the generated list of parameters. Some tools have tens of
+them, so there is no space between them. */
+.md-typeset #parameters + .tabbed-set li li {
+  margin-bottom: 0;
+}
+
 .md-typeset a:focus,
 .md-typeset a:hover {
   color: var(--md-accent-fg-color);
