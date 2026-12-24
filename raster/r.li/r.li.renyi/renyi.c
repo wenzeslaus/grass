@@ -501,7 +501,7 @@ int calculateD(int fd, struct area_entry *ad, char **par, double *result)
             t = array[i].tot;
             pi = t / area;
             sum += pow(pi, alpha);
-            sum += pi;
+            sum2 += pi;
         }
         G_free(array);
 
