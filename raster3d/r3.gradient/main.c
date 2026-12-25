@@ -118,7 +118,7 @@ int main(int argc, char *argv[])
     block_z = block_z < 3 ? 3 : block_z;
     block_x = block_x > region.cols ? region.cols : block_x;
     block_y = block_y > region.rows ? region.rows : block_y;
-    block_z = block_y > region.depths ? region.depths : block_z;
+    block_z = block_z > region.depths ? region.depths : block_z;
 
     step[0] = region.ew_res;
     step[1] = region.ns_res;
@@ -201,17 +201,17 @@ int main(int argc, char *argv[])
                 if (index_z + block_z >= region.depths)
                     bl_overlap[j * 6 + 5] = 0;
                 /* adjust offset when the end block would be too small */
-                if (n_x <= 2) {
+                if (n_x <= 2 && start_x > 0) {
                     start_x -= 1;
                     n_x += 1;
                     bl_overlap[j * 6 + 0] = 2;
                 }
-                if (n_y <= 2) {
+                if (n_y <= 2 && start_y > 0) {
                     start_y -= 1;
                     n_y += 1;
                     bl_overlap[j * 6 + 2] = 2;
                 }
-                if (n_z <= 2) {
+                if (n_z <= 2 && start_z > 0) {
                     start_z -= 1;
                     n_z += 1;
                     bl_overlap[j * 6 + 4] = 2;

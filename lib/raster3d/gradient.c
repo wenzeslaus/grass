@@ -9,6 +9,75 @@
    \author Anna Petrasova
  */
 
+#include <stdbool.h>
+
+#include <grass/raster.h>
+#include <grass/raster3d.h>
+
+/* Store the null value for a null cell and zero when a cell needed for the
+   derivative is null. Return true when the derivative can be computed. */
+static bool can_compute(double value, double other1, double other2,
+                        double *result)
+{
+    if (Rast_is_d_null_value(&value)) {
+        Rast_set_d_null_value(result, 1);
+        return false;
+    }
+    if (Rast_is_d_null_value(&other1) || Rast_is_d_null_value(&other2)) {
+        *result = 0;
+        return false;
+    }
+    return true;
+}
+
+/* Compute the derivative along a line of n cells, stride is the distance of two
+   neighboring cells in the arrays. */
+static void line_gradient(const double *values, int n, size_t stride,
+                          double step, double *result)
+{
+    const double *last = values + (n - 1) * stride;
+    double *last_result = result + (n - 1) * stride;
+    double val0, val1, val2;
+    int i;
+
+    /* The only cell has no neighbors to compute the difference. */
+    if (n == 1) {
+        if (can_compute(values[0], 0, 0, result))
+            *result = 0;
+        return;
+    }
+
+    val0 = values[0];
+    val1 = values[stride];
+
+    /* The second order approximation needs three cells. */
+    if (n == 2) {
+        if (can_compute(val0, val1, 0, result))
+            *result = (val1 - val0) / step;
+        if (can_compute(val1, val0, 0, last_result))
+            *last_result = (val1 - val0) / step;
+        return;
+    }
+
+    val2 = values[2 * stride];
+    if (can_compute(val0, val1, val2, result))
+        *result = (-3 * val0 + 4 * val1 - val2) / (2 * step);
+
+    for (i = 1; i < n - 1; i++) {
+        val2 = values[(i + 1) * stride];
+        if (can_compute(val1, val0, val2, &result[i * stride]))
+            result[i * stride] = (val2 - val0) / (2 * step);
+        val0 = val1;
+        val1 = val2;
+    }
+
+    val0 = *(last - 2 * stride);
+    val1 = *(last - stride);
+    val2 = *last;
+    if (can_compute(val2, val0, val1, last_result))
+        *last_result = (3 * val2 - 4 * val1 + val0) / (2 * step);
+}
+
 /*!
    \brief Gradient computation
 
@@ -18,164 +87,46 @@
    from which the gradient for a particular cell is computed, is null,
    gradient for that particular cell is set to 0.
 
+   In a direction with only two cells, the gradient is their difference
+   divided by the step. In a direction with only one cell, the gradient is 0
+   unless the cell is null.
+
+   The output arrays need to have the same size as the input array.
+
    \param array pointer to RASTER3D_Array with input values
    \param step array of x, y, z steps for gradient (resolution values)
    \param[out] grad_x pointer to RASTER3D_Array_double with gradient in x
-   direction \param[out] grad_y pointer to RASTER3D_Array_double with gradient
-   in y direction \param[out] grad_z pointer to RASTER3D_Array_double with
-   gradient in z direction
-
+   direction
+   \param[out] grad_y pointer to RASTER3D_Array_double with gradient in y
+   direction
+   \param[out] grad_z pointer to RASTER3D_Array_double with gradient in z
+   direction
  */
-#include <grass/raster3d.h>
-
 void Rast3d_gradient_double(RASTER3D_Array_double *array, double *step,
                             RASTER3D_Array_double *grad_x,
                             RASTER3D_Array_double *grad_y,
                             RASTER3D_Array_double *grad_z)
 {
     int col, row, depth;
-    double val0, val1, val2;
+    const size_t row_stride = array->sx;
+    const size_t depth_stride = row_stride * array->sy;
 
-    for (depth = 0; depth < array->sz; depth++) {
-        for (row = 0; row < array->sy; row++) {
-            /* row start */
-            val0 = RASTER3D_ARRAY_ACCESS(array, 0, row, depth);
-            val1 = RASTER3D_ARRAY_ACCESS(array, 1, row, depth);
-            val2 = RASTER3D_ARRAY_ACCESS(array, 2, row, depth);
-            if (Rast_is_d_null_value(&val0))
-                Rast_set_null_value(
-                    &RASTER3D_ARRAY_ACCESS(grad_x, 0, row, depth), 1,
-                    DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val1) || Rast_is_d_null_value(&val2))
-                RASTER3D_ARRAY_ACCESS(grad_x, 0, row, depth) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_x, 0, row, depth) =
-                    (-3 * val0 + 4 * val1 - val2) / (2 * step[0]);
+    for (depth = 0; depth < array->sz; depth++)
+        for (row = 0; row < array->sy; row++)
+            line_gradient(&RASTER3D_ARRAY_ACCESS(array, 0, row, depth),
+                          array->sx, 1, step[0],
+                          &RASTER3D_ARRAY_ACCESS(grad_x, 0, row, depth));
 
-            /* row end */
-            val0 = RASTER3D_ARRAY_ACCESS(array, array->sx - 3, row, depth);
-            val1 = RASTER3D_ARRAY_ACCESS(array, array->sx - 2, row, depth);
-            val2 = RASTER3D_ARRAY_ACCESS(array, array->sx - 1, row, depth);
-            if (Rast_is_d_null_value(&val2))
-                Rast_set_null_value(
-                    &RASTER3D_ARRAY_ACCESS(grad_x, array->sx - 1, row, depth),
-                    1, DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val0) || Rast_is_d_null_value(&val1))
-                RASTER3D_ARRAY_ACCESS(grad_x, array->sx - 1, row, depth) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_x, array->sx - 1, row, depth) =
-                    (3 * val2 - 4 * val1 + val0) / (2 * step[0]);
+    /* Rows go from north to south, so the step is negative. */
+    for (depth = 0; depth < array->sz; depth++)
+        for (col = 0; col < array->sx; col++)
+            line_gradient(&RASTER3D_ARRAY_ACCESS(array, col, 0, depth),
+                          array->sy, row_stride, -step[1],
+                          &RASTER3D_ARRAY_ACCESS(grad_y, col, 0, depth));
 
-            /* row */
-            for (col = 1; col < array->sx - 1; col++) {
-                val0 = RASTER3D_ARRAY_ACCESS(array, col - 1, row, depth);
-                val1 = RASTER3D_ARRAY_ACCESS(array, col, row, depth);
-                val2 = RASTER3D_ARRAY_ACCESS(array, col + 1, row, depth);
-                if (Rast_is_d_null_value(&val1))
-                    Rast_set_null_value(
-                        &RASTER3D_ARRAY_ACCESS(grad_x, col, row, depth), 1,
-                        DCELL_TYPE);
-                else if (Rast_is_d_null_value(&val0) ||
-                         Rast_is_d_null_value(&val2))
-                    RASTER3D_ARRAY_ACCESS(grad_x, col, row, depth) = 0;
-                else
-                    RASTER3D_ARRAY_ACCESS(grad_x, col, row, depth) =
-                        (val2 - val0) / (2 * step[0]);
-            }
-        }
-    }
-    for (depth = 0; depth < array->sz; depth++) {
-        for (col = 0; col < array->sx; col++) {
-            /* col start */
-            val0 = RASTER3D_ARRAY_ACCESS(array, col, 0, depth);
-            val1 = RASTER3D_ARRAY_ACCESS(array, col, 1, depth);
-            val2 = RASTER3D_ARRAY_ACCESS(array, col, 2, depth);
-            if (Rast_is_d_null_value(&val0))
-                Rast_set_null_value(
-                    &RASTER3D_ARRAY_ACCESS(grad_y, col, 0, depth), 1,
-                    DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val1) || Rast_is_d_null_value(&val2))
-                RASTER3D_ARRAY_ACCESS(grad_y, col, 0, depth) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_y, col, 0, depth) =
-                    -(-3 * val0 + 4 * val1 - val2) / (2 * step[1]);
-
-            /* col end */
-            val0 = RASTER3D_ARRAY_ACCESS(array, col, array->sy - 3, depth);
-            val1 = RASTER3D_ARRAY_ACCESS(array, col, array->sy - 2, depth);
-            val2 = RASTER3D_ARRAY_ACCESS(array, col, array->sy - 1, depth);
-            if (Rast_is_d_null_value(&val2))
-                Rast_set_null_value(
-                    &RASTER3D_ARRAY_ACCESS(grad_y, col, array->sy - 1, depth),
-                    1, DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val0) || Rast_is_d_null_value(&val1))
-                RASTER3D_ARRAY_ACCESS(grad_y, col, array->sy - 1, depth) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_y, col, array->sy - 1, depth) =
-                    -(3 * val2 - 4 * val1 + val0) / (2 * step[1]);
-
-            /* col */
-            for (row = 1; row < array->sy - 1; row++) {
-                val0 = RASTER3D_ARRAY_ACCESS(array, col, row - 1, depth);
-                val1 = RASTER3D_ARRAY_ACCESS(array, col, row, depth);
-                val2 = RASTER3D_ARRAY_ACCESS(array, col, row + 1, depth);
-                if (Rast_is_d_null_value(&val1))
-                    Rast_set_null_value(
-                        &RASTER3D_ARRAY_ACCESS(grad_y, col, row, depth), 1,
-                        DCELL_TYPE);
-                else if (Rast_is_d_null_value(&val0) ||
-                         Rast_is_d_null_value(&val2))
-                    RASTER3D_ARRAY_ACCESS(grad_y, col, row, depth) = 0;
-                else
-                    RASTER3D_ARRAY_ACCESS(grad_y, col, row, depth) =
-                        -(val2 - val0) / (2 * step[1]);
-            }
-        }
-    }
-    for (row = 0; row < array->sy; row++) {
-        for (col = 0; col < array->sx; col++) {
-            /* vertical col start */
-            val0 = RASTER3D_ARRAY_ACCESS(array, col, row, 0);
-            val1 = RASTER3D_ARRAY_ACCESS(array, col, row, 1);
-            val2 = RASTER3D_ARRAY_ACCESS(array, col, row, 2);
-            if (Rast_is_d_null_value(&val0))
-                Rast_set_null_value(&RASTER3D_ARRAY_ACCESS(grad_z, col, row, 0),
-                                    1, DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val1) || Rast_is_d_null_value(&val2))
-                RASTER3D_ARRAY_ACCESS(grad_z, col, row, 0) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_z, col, row, 0) =
-                    (-3 * val0 + 4 * val1 - val2) / (2 * step[2]);
-
-            /* vertical col end */
-            val0 = RASTER3D_ARRAY_ACCESS(array, col, row, array->sz - 3);
-            val1 = RASTER3D_ARRAY_ACCESS(array, col, row, array->sz - 2);
-            val2 = RASTER3D_ARRAY_ACCESS(array, col, row, array->sz - 1);
-            if (Rast_is_d_null_value(&val2))
-                Rast_set_null_value(
-                    &RASTER3D_ARRAY_ACCESS(grad_z, col, row, array->sz - 1), 1,
-                    DCELL_TYPE);
-            else if (Rast_is_d_null_value(&val0) || Rast_is_d_null_value(&val1))
-                RASTER3D_ARRAY_ACCESS(grad_z, col, row, array->sz - 1) = 0;
-            else
-                RASTER3D_ARRAY_ACCESS(grad_z, col, row, array->sz - 1) =
-                    (3 * val2 - 4 * val1 + val0) / (2 * step[2]);
-            /* vertical col */
-            for (depth = 1; depth < array->sz - 1; depth++) {
-                val0 = RASTER3D_ARRAY_ACCESS(array, col, row, depth - 1);
-                val1 = RASTER3D_ARRAY_ACCESS(array, col, row, depth);
-                val2 = RASTER3D_ARRAY_ACCESS(array, col, row, depth + 1);
-                if (Rast_is_d_null_value(&val1))
-                    Rast_set_null_value(
-                        &RASTER3D_ARRAY_ACCESS(grad_z, col, row, depth), 1,
-                        DCELL_TYPE);
-                else if (Rast_is_d_null_value(&val0) ||
-                         Rast_is_d_null_value(&val2))
-                    RASTER3D_ARRAY_ACCESS(grad_z, col, row, depth) = 0;
-                else
-                    RASTER3D_ARRAY_ACCESS(grad_z, col, row, depth) =
-                        (val2 - val0) / (2 * step[2]);
-            }
-        }
-    }
+    for (row = 0; row < array->sy; row++)
+        for (col = 0; col < array->sx; col++)
+            line_gradient(&RASTER3D_ARRAY_ACCESS(array, col, row, 0), array->sz,
+                          depth_stride, step[2],
+                          &RASTER3D_ARRAY_ACCESS(grad_z, col, row, 0));
 }

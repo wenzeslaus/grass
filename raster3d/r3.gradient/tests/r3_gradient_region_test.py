@@ -60,15 +60,24 @@ def resample(values, region):
     return take_cells(values, 2, np.floor(cols / size).astype(int))
 
 
+def difference(values, resolution, axis):
+    """Compute the differences of cells along the axis the way r3.gradient does"""
+    size = values.shape[axis]
+    if size == 1:
+        return np.zeros(values.shape)
+    # The second order at the edges needs three cells.
+    return np.gradient(values, resolution, axis=axis, edge_order=min(size - 1, 2))
+
+
 def gradient(values, region):
     """Compute the x, y, and z components the way r3.gradient does
 
     Null cells stay null and cells with a null neighbor have a zero component.
     This is the current behavior, which is not documented.
     """
-    z, y, x = np.gradient(
-        values, region["tbres"], region["nsres3"], region["ewres3"], edge_order=2
-    )
+    z = difference(values, region["tbres"], axis=0)
+    y = difference(values, region["nsres3"], axis=1)
+    x = difference(values, region["ewres3"], axis=2)
     return [
         np.where(np.isnan(values), np.nan, np.nan_to_num(component))
         for component in (x, -y, z)
@@ -112,22 +121,25 @@ def test_region(session, volume, changes, blocksize):
         )
 
 
-@pytest.mark.parametrize(
-    "changes", [{"w": 30, "e": 50}, {"n": 90, "s": 70}, {"b": 20, "t": 40}]
-)
-def test_small_region(session, volume, changes):
-    """Cells next to a region with two cells in one direction are not used"""
+@pytest.mark.parametrize("cells", [1, 2, 3, 4])
+@pytest.mark.parametrize("direction", ["we", "sn", "bt", "wesnbt"])
+def test_small_region(session, volume, direction, cells):
+    """Gradient in regions with few cells uses only the cells in the region"""
+    changes = {}
+    for lower, upper in zip(direction[::2], direction[1::2], strict=True):
+        changes |= {lower: 30, upper: 30 + 10 * cells}
     tools = Tools(session=session, overwrite=True)
     tools.g_region(**(MAP_REGION | changes))
-    tools.r3_mapcalc(expression="resampled = volume")
-    results = []
-    for name in ("volume", "resampled"):
-        names = [f"{name}_{axis}" for axis in "xyz"]
-        tools.r3_gradient(input=name, output=names)
-        results.append(
-            [
-                np.array(garray.array3d(output, null="nan", env=session.env))
-                for output in names
-            ]
+    region = gs.region(region3d=True, env=session.env)
+    names = ["small_x", "small_y", "small_z"]
+    # The smallest block, so a region with 4 cells has a last block with one cell.
+    tools.r3_gradient(input="volume", output=names, blocksize=[3, 3, 3])
+    expected = gradient(resample(volume, region), region)
+    for name, component in zip(names, expected, strict=True):
+        np.testing.assert_allclose(
+            garray.array3d(name, null="nan", dtype=np.float64, env=session.env),
+            component,
+            rtol=1e-12,
+            atol=1e-12,
+            err_msg=name,
         )
-    np.testing.assert_array_equal(*results)
