@@ -126,38 +126,40 @@ static void raster3d_to_bin(FILE *fp, DCELL null_value, int as_integer,
     FCELL fvalue;
     int x, y, z;
     int rows, cols, depths, typeIntern;
-    int col, row, depth;
+    int row, depth;
+    void *row_buffer;
 
     rows = region.rows;
     cols = region.cols;
     depths = region.depths;
 
     typeIntern = Rast3d_tile_type_map(map);
+    row_buffer = G_malloc((size_t)cols * Rast3d_length(typeIntern));
 
     for (z = 0; z < depths; z++) {
         G_percent(z, depths, 1);
         for (y = 0; y < rows; y++) {
+            /* The default is to write rows from north to south
+             */
+            row = y;
+            /* From bottom to the top */
+            depth = z;
+
+            /* Write rows from south to north */
+            if (row_swap)
+                row = rows - y - 1;
+
+            /* write XY layer from top to bottom */
+            if (depth_swap)
+                depth = depths - z - 1;
+
+            Rast3d_get_block_window(map, 0, row, depth, cols, 1, 1, row_buffer,
+                                    typeIntern);
+
+            /* From west to east */
             for (x = 0; x < cols; x++) {
-
-                /* From west to east */
-                col = x;
-                /* The default is to write rows from north to south
-                 */
-                row = y;
-                /* From bottom to the top */
-                depth = z;
-
-                /* Write rows from south to north */
-                if (row_swap)
-                    row = rows - y - 1;
-
-                /* write XY layer from top to bottom */
-                if (depth_swap)
-                    depth = depths - z - 1;
-
                 if (typeIntern == FCELL_TYPE) {
-
-                    Rast3d_get_value(map, col, row, depth, &fvalue, FCELL_TYPE);
+                    fvalue = ((FCELL *)row_buffer)[x];
 
                     if (Rast3d_is_null_value_num(&fvalue, FCELL_TYPE))
                         write_cell(fp, null_value, as_integer, bytes,
@@ -167,8 +169,7 @@ static void raster3d_to_bin(FILE *fp, DCELL null_value, int as_integer,
                                    byte_swap);
                 }
                 else {
-
-                    Rast3d_get_value(map, col, row, depth, &dvalue, DCELL_TYPE);
+                    dvalue = ((DCELL *)row_buffer)[x];
 
                     if (Rast3d_is_null_value_num(&dvalue, DCELL_TYPE))
                         write_cell(fp, null_value, as_integer, bytes,
@@ -179,6 +180,7 @@ static void raster3d_to_bin(FILE *fp, DCELL null_value, int as_integer,
             }
         }
     }
+    G_free(row_buffer);
     G_percent(1, 1, 1);
     G_percent_reset();
 }
