@@ -74,6 +74,7 @@ build_program_in_subdir(r3.null DEPENDS grass_gis grass_raster3d)
 build_program_in_subdir(
     r3.neighbors
     DEPENDS grass_gis grass_raster grass_raster3d grass_stats
+    OPTIONAL_DEPENDS OpenMP::OpenMP_C
 )
 
 build_program_in_subdir(r3.out.ascii DEPENDS grass_gis grass_raster3d)
