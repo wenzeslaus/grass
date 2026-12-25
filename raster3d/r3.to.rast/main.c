@@ -142,6 +142,7 @@ void g3d_to_raster(void *map, RASTER3D_Region region, int *fd, int output_type,
     int rows, cols, depths, typeIntern, pos = 0;
     void *cell = NULL; /* point to row buffer */
     void *ptr = NULL;  /* pointer to single cell */
+    void *row_buffer;  /* values of the 3D raster map */
     size_t cell_size = 0;
 
     rows = region.rows;
@@ -164,6 +165,7 @@ void g3d_to_raster(void *map, RASTER3D_Region region, int *fd, int output_type,
     else
         Rast3d_fatal_error(_("Unknown raster type <%d>"), output_type);
     cell_size = Rast_cell_size(output_type);
+    row_buffer = G_malloc((size_t)cols * Rast3d_length(typeIntern));
 
     pos = 0;
     /*Every Rastermap */
@@ -172,9 +174,11 @@ void g3d_to_raster(void *map, RASTER3D_Region region, int *fd, int output_type,
         G_percent(z, depths - 1, 2);
         for (y = 0; y < rows; y++) {
             ptr = cell; /* reset at the beginning of a row */
+            Rast3d_get_block_window(map, 0, y, z, cols, 1, 1, row_buffer,
+                                    typeIntern);
             for (x = 0; x < cols; x++) {
                 if (typeIntern == FCELL_TYPE) {
-                    Rast3d_get_value(map, x, y, z, &f1, typeIntern);
+                    f1 = ((FCELL *)row_buffer)[x];
                     if (Rast3d_is_null_value_num(&f1, FCELL_TYPE)) {
                         Rast_set_null_value(ptr, 1, output_type);
                     }
@@ -185,7 +189,7 @@ void g3d_to_raster(void *map, RASTER3D_Region region, int *fd, int output_type,
                     }
                 }
                 else {
-                    Rast3d_get_value(map, x, y, z, &d1, typeIntern);
+                    d1 = ((DCELL *)row_buffer)[x];
                     if (Rast3d_is_null_value_num(&d1, DCELL_TYPE)) {
                         Rast_set_null_value(ptr, 1, output_type);
                     }
@@ -203,6 +207,7 @@ void g3d_to_raster(void *map, RASTER3D_Region region, int *fd, int output_type,
         pos++;
     }
     G_percent(1, 1, 1);
+    G_free(row_buffer);
     G_free(cell);
 }
 
