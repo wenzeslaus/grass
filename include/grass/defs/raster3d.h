@@ -377,6 +377,7 @@ int Rast3d_flush_tiles_in_cube(RASTER3D_Map *, int, int, int, int, int, int);
 int Rast3d_put_float(RASTER3D_Map *, int, int, int, float);
 int Rast3d_put_double(RASTER3D_Map *, int, int, int, double);
 int Rast3d_put_value(RASTER3D_Map *, int, int, int, const void *, int);
+int Rast3d_put_row(RASTER3D_Map *, int, int, const void *, int);
 
 /* writeascii.c */
 void Rast3d_write_ascii(void *, const char *);
