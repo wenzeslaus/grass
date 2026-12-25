@@ -208,8 +208,9 @@ int main(int argc, char *argv[])
                 blocks[j].dx.sz = blocks[j].dy.sz = blocks[j].dz.sz = n_z;
 
                 /* read */
-                Rast3d_get_block(input, start_x, start_y, start_z, n_x, n_y,
-                                 n_z, blocks[j].input.array, DCELL_TYPE);
+                Rast3d_get_block_window(input, start_x, start_y, start_z, n_x,
+                                        n_y, n_z, blocks[j].input.array,
+                                        DCELL_TYPE);
                 if ((j + 1) == N || i == max_i - 1) {
 
                     /* compute gradient */
