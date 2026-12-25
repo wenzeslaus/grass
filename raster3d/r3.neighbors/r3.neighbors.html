@@ -77,6 +77,7 @@ within the neighborhood.
 
 <dd>The percentage of voxels containing values which differ from the values
 assigned to the center voxel in the neighborhood, plus 1.
+The result is null when the center voxel is null.
 
 </dl>
 <p><br>
@@ -96,7 +97,8 @@ that the 3D resolution of the geographic region be the same as that
 of the 3D raster map layer.
 <p>
 <em><b>r3.neighbors</b></em> doesn't propagate NULLs, but computes the
-aggregation over the non-NULL voxels in the neighborhood.
+aggregation over the non-NULL voxels in the neighborhood. The exception is
+the interspersion method, which gives NULL when the center voxel is NULL.
 
 <h3>Performance</h3>
 

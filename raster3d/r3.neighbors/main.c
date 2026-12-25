@@ -16,6 +16,7 @@
  *
  *****************************************************************************/
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -223,6 +224,22 @@ static int gather_values(const DCELL **rows, int num_rows, int start, int end,
 
 /* ************************************************************************* */
 
+/* Move the value of the center cell to the middle of the values, where c_intr()
+   expects it. Without nulls and cells outside of the region, it can be at
+   another position. The order of the other values does not matter for
+   c_intr(). */
+static void move_to_middle(DCELL center, DCELL *values, int n)
+{
+    int i = 0;
+
+    while (values[i] != center)
+        i++;
+    values[i] = values[n / 2];
+    values[n / 2] = center;
+}
+
+/* ************************************************************************* */
+
 /* Compute one row of the output.
 
    The arrays rows and values are a work space for the rows and for the values
@@ -234,6 +251,8 @@ static void compute_row(const struct input_buffer *buffer, int y, int z,
     int start_x, end_x, start_y, end_y, start_z, end_z;
     int i, j, x;
     int num_rows = 0;
+    const DCELL *center_row = buffer_row(buffer, y, z);
+    const bool needs_center = method_fn == c_intr;
 
     window_range(z, z_size, nz, &start_z, &end_z);
     window_range(y, y_size, ny, &start_y, &end_y);
@@ -243,9 +262,17 @@ static void compute_row(const struct input_buffer *buffer, int y, int z,
             rows[num_rows++] = buffer_row(buffer, j, i);
 
     for (x = 0; x < nx; x++) {
+        if (needs_center && Rast_is_d_null_value(&center_row[x])) {
+            Rast_set_d_null_value(&result[x], 1);
+            continue;
+        }
+
         window_range(x, x_size, nx, &start_x, &end_x);
 
         int n = gather_values(rows, num_rows, start_x, end_x, values);
+
+        if (needs_center)
+            move_to_middle(center_row[x], values, n);
 
         if (n > 0)
             (*method_fn)(&result[x], values, n, quantile);

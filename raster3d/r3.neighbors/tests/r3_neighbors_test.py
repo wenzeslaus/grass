@@ -287,11 +287,19 @@ def test_coarser_region(session, volume, dtype):
 
 
 def interspersion(array, window):
-    """Percentage of the other values different from the center value, plus 1"""
+    """Percentage of the other values different from the center value, plus 1
+
+    The result is null for a null center and 0 for a center without other values.
+    """
     result = np.full(array.shape, np.nan)
     for index in np.ndindex(array.shape):
+        if np.isnan(array[index]):
+            continue
         values = neighborhood(array, *index, window)
         others = len(values) - 1
+        if not others:
+            result[index] = 0
+            continue
         different = np.count_nonzero(values != array[index])
         result[index] = (100 * different + others // 2) / others + 1
     return result
@@ -305,26 +313,7 @@ def classes(session):
     return array
 
 
-def test_interspersion_complete_window(session, classes):
-    """Values are compared with the center value in complete windows"""
-    tools = Tools(session=session, overwrite=True)
-    tools.g_region(raster_3d="classes")
-    tools.r3_neighbors(
-        input="classes", output="result", method="interspersion", window=(3, 3, 3)
-    )
-    inner = (slice(1, -1),) * 3
-    np.testing.assert_allclose(
-        read_array("result", session)[inner],
-        interspersion(classes, (3, 3, 3))[inner],
-        rtol=1e-14,
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="The middle value of an incomplete window is used as the center value",
-)
-def test_interspersion_edges(session, classes):
+def test_interspersion(session, classes):
     """Values are compared with the center value also at the edges"""
     tools = Tools(session=session, overwrite=True)
     tools.g_region(raster_3d="classes")
@@ -334,3 +323,22 @@ def test_interspersion_edges(session, classes):
     np.testing.assert_allclose(
         read_array("result", session), interspersion(classes, (3, 3, 3)), rtol=1e-14
     )
+
+
+@pytest.mark.parametrize("window", [(3, 3, 3), (5, 1, 3)])
+def test_interspersion_nulls(session, classes, window):
+    """Null center gives null and other nulls are ignored"""
+    array = classes.copy()
+    array[np.random.default_rng(4).random(SHAPE) < 0.5] = np.nan
+    # A cell without any other value in the window
+    array[0:2, 0:2, 0:3] = np.nan
+    array[0, 0, 0] = 1
+    write_array("classes_nulls", array, session)
+    tools = Tools(session=session, overwrite=True)
+    tools.g_region(raster_3d="classes_nulls")
+    tools.r3_neighbors(
+        input="classes_nulls", output="result", method="interspersion", window=window
+    )
+    expected = interspersion(array, window)
+    assert expected[0, 0, 0] == 0
+    np.testing.assert_allclose(read_array("result", session), expected, rtol=1e-14)
