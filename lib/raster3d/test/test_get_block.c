@@ -17,6 +17,9 @@
 #define ROWS    15
 #define DEPTHS  5
 
+/* Size of the cells, not exact in binary, so that coordinates are rounded */
+#define RES     0.1
+
 /* The highest number of tiles in the maps */
 #define N_TILES 24
 
@@ -94,11 +97,11 @@ static void fill_region(RASTER3D_Region *region)
 {
     /* Projection and zone need to agree with the project. */
     Rast3d_get_window(region);
-    region->north = ROWS;
+    region->north = ROWS * RES;
     region->south = 0;
-    region->east = COLS;
+    region->east = COLS * RES;
     region->west = 0;
-    region->top = DEPTHS;
+    region->top = DEPTHS * RES;
     region->bottom = 0;
     region->rows = ROWS;
     region->cols = COLS;
@@ -245,13 +248,22 @@ struct window {
     int rows, cols, depths;
 };
 
-/* The map is 15, 0, 10, 0, 5, 0 with 15, 10, and 5 cells. */
+/* Edges in cells of the map. The map is 15, 0, 10, 0, 5, 0 with 15, 10, and 5
+ * cells. */
 static const struct window windows[] = {
     {"same", 15, 0, 10, 0, 5, 0, 15, 10, 5},
     {"subset", 12, 3, 9, 2, 4, 1, 9, 7, 3},
     {"larger", 17, -3, 14, -1, 7, -2, 20, 15, 9},
     {"shifted", 18, 3, 14, 4, 7, 2, 15, 10, 5},
     {"shifted by a part of a cell", 14.3, -0.7, 10.7, 0.7, 5.7, 0.7, 15, 10, 5},
+    /* The centers of cells are on edges of cells of the map, so rounding
+     * decides which cell is used. */
+    {"rows between rows", 17.5, 2.5, 10, 0, 5, 0, 15, 10, 5},
+    {"columns between columns", 15, 0, 10.5, 0.5, 5, 0, 15, 10, 5},
+    {"depths between depths", 15, 0, 10, 0, 7.5, 2.5, 15, 10, 5},
+    /* The cells are in consecutive cells of the map. */
+    {"slightly coarser", 15, -0.5, 10.4, 0, 5.4, 0, 15, 10, 5},
+    {"slightly finer", 15, 0.5, 9.7, 0, 4.8, 0, 15, 10, 5},
     {"outside", 40, 25, 30, 20, 25, 20, 15, 10, 5},
     {"finer", 15, 0, 10, 0, 5, 0, 30, 20, 10},
     {"coarser", 15, 0, 10, 0, 5, 0, 5, 5, 2},
@@ -268,13 +280,14 @@ static const struct window windows[] = {
     {"fewer depths", 15, 0, 10, 0, 5, 0, 15, 10, 4},
     {"more depths", 15, 0, 10, 0, 5, 0, 15, 10, 15}};
 
-#define N_WINDOW_RANGES 5
+#define N_WINDOW_RANGES 6
 
 /* Fill the ranges for a dimension with the given number of cells in the
  * window */
 static void fill_window_ranges(struct range *ranges, int cells)
 {
     const struct range values[N_WINDOW_RANGES] = {
+        {1, 1},         /* one cell */
         {1, 2},         /* inside */
         {0, cells},     /* whole window */
         {-1, 2},        /* partly before the window */
@@ -306,12 +319,12 @@ static int test_window_blocks(const struct window *window, int map_type,
     RASTER3D_Map *map;
 
     fill_region(&region);
-    region.north = window->north;
-    region.south = window->south;
-    region.east = window->east;
-    region.west = window->west;
-    region.top = window->top;
-    region.bottom = window->bottom;
+    region.north = window->north * RES;
+    region.south = window->south * RES;
+    region.east = window->east * RES;
+    region.west = window->west * RES;
+    region.top = window->top * RES;
+    region.bottom = window->bottom * RES;
     region.rows = window->rows;
     region.cols = window->cols;
     region.depths = window->depths;

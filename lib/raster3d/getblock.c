@@ -1,3 +1,6 @@
+#include <limits.h>
+#include <math.h>
+
 #include <grass/raster.h>
 #include "raster3d_intern.h"
 
@@ -91,36 +94,83 @@ void Rast3d_get_block(RASTER3D_Map *map, int x0, int y0, int z0, int nx, int ny,
 
 /*---------------------------------------------------------------------------*/
 
+/* Tell if n coordinates in equal steps from first to last are in n consecutive
+ * cells. Return 1 if they are, 0 if they are not, and -1 if a coordinate is so
+ * close to an edge of a cell that rounding decides which cell it is in. */
+static int check_run(double first, double last, int n)
+{
+    /* Distances from the centers of the cells. When the cells are consecutive,
+     * no coordinate between the first and the last one is farther from the
+     * center of its cell than the farther one of these two. */
+    double distance_first = fabs(first - floor(first) - 0.5);
+    double distance_last = fabs(last - floor(last) - 0.5);
+
+    if (fabs(last - first - (n - 1)) >= 1)
+        return 0;
+    /* Too far from the map for an integer */
+    if (fabs(first) >= INT_MAX || fabs(last) >= INT_MAX)
+        return 0;
+    if (distance_first >= 0.49 || distance_last >= 0.49)
+        return -1;
+    return floor(last) - floor(first) == n - 1;
+}
+
+/* Get the region-coordinates of a cell in window-coordinates.
+ *
+ * The conversion is the one in Rast3d_nearest_neighbor(). */
+static void window2region(RASTER3D_Map *map, int x, int y, int z, double *col,
+                          double *row, double *depth)
+{
+    double north, east, top;
+
+    Rast3d_coord2location(&map->window, x + 0.5, y + 0.5, z + 0.5, &north,
+                          &east, &top);
+    Rast3d_location2coord_double(&map->region, north, east, top, col, row,
+                                 depth);
+}
+
 /* Get the region-coordinates of the first cell of a block in
  * window-coordinates. Return 1 if the other cells of the block follow in the
  * region without gaps and repetitions, and 0 otherwise.
  *
- * The conversion is the one in Rast3d_nearest_neighbor(). The axes are
- * independent, so step i converts cell i of each axis. */
+ * The conversion is linear for each axis, so the first and the last cell are
+ * enough unless rounding decides. */
 static int get_region_block(RASTER3D_Map *map, int x0, int y0, int z0, int nx,
                             int ny, int nz, int *col0, int *row0, int *depth0)
 {
-    int i;
-    int n = RASTER3D_MAX(nx, RASTER3D_MAX(ny, nz));
+    double col, row, depth, last_col, last_row, last_depth;
+    int col_run, row_run, depth_run;
+    int i, n;
 
-    for (i = 0; i < n; i++) {
-        double north, east, top;
-        int col, row, depth;
+    if (nx < 1 || ny < 1 || nz < 1)
+        return 0;
 
-        Rast3d_coord2location(&map->window, x0 + i + 0.5, y0 + i + 0.5,
-                              z0 + i + 0.5, &north, &east, &top);
-        Rast3d_location2coord(&map->region, north, east, top, &col, &row,
-                              &depth);
-        if (i == 0) {
-            *col0 = col;
-            *row0 = row;
-            *depth0 = depth;
-        }
-        else if ((i < nx && col != *col0 + i) || (i < ny && row != *row0 + i) ||
-                 (i < nz && depth != *depth0 + i))
+    window2region(map, x0, y0, z0, &col, &row, &depth);
+    window2region(map, x0 + nx - 1, y0 + ny - 1, z0 + nz - 1, &last_col,
+                  &last_row, &last_depth);
+    *col0 = (int)floor(col);
+    *row0 = (int)floor(row);
+    *depth0 = (int)floor(depth);
+
+    col_run = check_run(col, last_col, nx);
+    row_run = check_run(row, last_row, ny);
+    depth_run = check_run(depth, last_depth, nz);
+    if (!col_run || !row_run || !depth_run)
+        return 0;
+    if (col_run == 1 && row_run == 1 && depth_run == 1)
+        return 1;
+
+    /* Convert all cells. The axes are independent, so step i converts cell i of
+     * each axis. */
+    n = RASTER3D_MAX(nx, RASTER3D_MAX(ny, nz));
+    for (i = 1; i < n; i++) {
+        window2region(map, x0 + i, y0 + i, z0 + i, &col, &row, &depth);
+        if ((i < nx && floor(col) != *col0 + i) ||
+            (i < ny && floor(row) != *row0 + i) ||
+            (i < nz && floor(depth) != *depth0 + i))
             return 0;
     }
-    return n > 0;
+    return 1;
 }
 
 /*!
@@ -157,12 +207,12 @@ void Rast3d_get_block_window(RASTER3D_Map *map, int x0, int y0, int z0, int nx,
     int x, y, z, col, row, depth;
     size_t length = Rast3d_length(type);
     const RASTER3D_Region *window = &map->window;
+    int is_inside = x0 >= 0 && y0 >= 0 && z0 >= 0 && x0 + nx <= window->cols &&
+                    y0 + ny <= window->rows && z0 + nz <= window->depths;
     void (*resample)(RASTER3D_Map *, int, int, int, void *, int);
 
     Rast3d_get_resampling_fun(map, &resample);
-    if (resample == Rast3d_nearest_neighbor && x0 >= 0 && y0 >= 0 && z0 >= 0 &&
-        x0 + nx <= window->cols && y0 + ny <= window->rows &&
-        z0 + nz <= window->depths &&
+    if (is_inside && resample == Rast3d_nearest_neighbor &&
         get_region_block(map, x0, y0, z0, nx, ny, nz, &col, &row, &depth)) {
         Rast3d_get_block(map, col, row, depth, nx, ny, nz, block, type);
         return;
@@ -171,11 +221,12 @@ void Rast3d_get_block_window(RASTER3D_Map *map, int x0, int y0, int z0, int nx,
     for (z = z0; z < z0 + nz; z++)
         for (y = y0; y < y0 + ny; y++)
             for (x = x0; x < x0 + nx; x++) {
-                if (x < 0 || y < 0 || z < 0 || x >= window->cols ||
-                    y >= window->rows || z >= window->depths)
-                    Rast3d_set_null_value(block, 1, type);
-                else
+                if (is_inside ||
+                    (x >= 0 && y >= 0 && z >= 0 && x < window->cols &&
+                     y < window->rows && z < window->depths))
                     Rast3d_get_value(map, x, y, z, block, type);
+                else
+                    Rast3d_set_null_value(block, 1, type);
                 block = G_incr_void_ptr(block, length);
             }
 }
