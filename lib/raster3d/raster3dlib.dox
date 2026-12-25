@@ -174,7 +174,8 @@ and
 int Rast3d_put_value()
 
 <P>
-and their corresponding typed versions.
+and their corresponding typed versions. <TT>Rast3d_put_row()</TT> writes a whole
+row of cells.
 <BR>
 <P>
 If the map is new then in addition to the memory-cache a file-cache is provided.
