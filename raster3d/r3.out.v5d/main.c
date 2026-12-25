@@ -109,9 +109,10 @@ void convert(char *fileout, int rows, int cols, int depths, int trueCoords)
     float HgtInc;               /* spacing between grid levels in km */
 #endif
     int Projection;
-    float ProjArgs[100];
+    /* Whole arrays are written to the file. */
+    float ProjArgs[MAXPROJARGS] = {0};
     int Vertical;
-    float VertArgs[MAXLEVELS];
+    float VertArgs[MAXVERTARGS] = {0};
     int CompressMode;
     float *g;
     int cnt;
