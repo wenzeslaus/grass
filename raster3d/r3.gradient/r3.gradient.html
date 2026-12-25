@@ -4,6 +4,18 @@ Module <em>r3.gradient</em> computes gradient from a 3D raster map.
 Results are three 3D raster maps describing the x, y, z components of
 the computed gradient field.
 
+<h2>NOTES</h2>
+
+The gradient is computed in the current 3D region (see
+<a href="raster3dintro.html">3D raster data in GRASS</a>).
+With a region finer than the input, the resampled values have steps at the
+borders of the input cells, so the gradient is large there.
+
+<p>
+In a direction with only two cells, the gradient is computed from their
+difference. In a direction with only one cell, there is no difference to
+compute, so this component of the gradient is zero.
+
 <h2>EXAMPLES</h2>
 
 <div class="code"><pre>

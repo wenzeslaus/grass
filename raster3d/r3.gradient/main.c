@@ -18,6 +18,27 @@
 
 #include "r3gradient_structs.h"
 
+/* Read a block of cells of the current region starting at x0, y0, z0.
+ * Cells outside of the region are null. */
+static void read_block(RASTER3D_Map *map, const RASTER3D_Region *region, int x0,
+                       int y0, int z0, RASTER3D_Array_double *block)
+{
+    int x, y, z;
+
+    for (z = z0; z < z0 + block->sz; z++)
+        for (y = y0; y < y0 + block->sy; y++)
+            for (x = x0; x < x0 + block->sx; x++) {
+                double *value =
+                    &RASTER3D_ARRAY_ACCESS(block, x - x0, y - y0, z - z0);
+
+                if (x < 0 || y < 0 || z < 0 || x >= region->cols ||
+                    y >= region->rows || z >= region->depths)
+                    Rast3d_set_null_value(value, 1, DCELL_TYPE);
+                else
+                    *value = Rast3d_get_double(map, x, y, z);
+            }
+}
+
 int main(int argc, char *argv[])
 {
     struct Option *input_opt, *output_opt, *block_opt;
@@ -97,7 +118,7 @@ int main(int argc, char *argv[])
     block_z = block_z < 3 ? 3 : block_z;
     block_x = block_x > region.cols ? region.cols : block_x;
     block_y = block_y > region.rows ? region.rows : block_y;
-    block_z = block_y > region.depths ? region.depths : block_z;
+    block_z = block_z > region.depths ? region.depths : block_z;
 
     step[0] = region.ew_res;
     step[1] = region.ns_res;
@@ -180,17 +201,17 @@ int main(int argc, char *argv[])
                 if (index_z + block_z >= region.depths)
                     bl_overlap[j * 6 + 5] = 0;
                 /* adjust offset when the end block would be too small */
-                if (n_x <= 2) {
+                if (n_x <= 2 && start_x > 0) {
                     start_x -= 1;
                     n_x += 1;
                     bl_overlap[j * 6 + 0] = 2;
                 }
-                if (n_y <= 2) {
+                if (n_y <= 2 && start_y > 0) {
                     start_y -= 1;
                     n_y += 1;
                     bl_overlap[j * 6 + 2] = 2;
                 }
-                if (n_z <= 2) {
+                if (n_z <= 2 && start_z > 0) {
                     start_z -= 1;
                     n_z += 1;
                     bl_overlap[j * 6 + 4] = 2;
@@ -208,8 +229,8 @@ int main(int argc, char *argv[])
                 blocks[j].dx.sz = blocks[j].dy.sz = blocks[j].dz.sz = n_z;
 
                 /* read */
-                Rast3d_get_block(input, start_x, start_y, start_z, n_x, n_y,
-                                 n_z, blocks[j].input.array, DCELL_TYPE);
+                read_block(input, &region, start_x, start_y, start_z,
+                           &blocks[j].input);
                 if ((j + 1) == N || i == max_i - 1) {
 
                     /* compute gradient */
