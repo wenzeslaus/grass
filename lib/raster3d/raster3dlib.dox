@@ -58,7 +58,8 @@ functions have to be used for this purpose.
 <UL>
 <LI>Cell-values can be either double or float.
 </LI>
-<LI>Values are written in XDR-format.
+<LI>Values are written in the byte order of the machine when all mantissa
+  bits are stored, and in XDR-format (big-endian) with reduced precision.
 </LI>
 <LI>NULL-values are stored in an embedded fashion.
 </LI>
@@ -78,8 +79,8 @@ The data file has the following format:
 
 <P>
 \verbatim
-        xdr_int nofBytesLong;
-        xdr_int nofBytesUsed;
+        int nofBytesLong;
+        int nofBytesUsed;
         encoded_long indexOffset;
         compressed_tile[] tiles;
         compressed_encoded_long[] index;
@@ -90,8 +91,10 @@ The data file has the following format:
 \section Transportability_of_data_file Transportability of data file
 
 <P>
-All numbers stored in the data file are either XDR-encoded or encoded by some
-other method (for variables of type long only).
+Floating point numbers and numbers of type int are XDR-encoded if the header
+file contains <TT>useXdr: 1</TT>. With <TT>useXdr: 0</TT>, they are in the byte
+order of the machine which wrote the file. Numbers of type long are encoded in a
+way which does not depend on the machine.
 
 <P>
 
@@ -123,10 +126,18 @@ variables or explicitly set at run-time.
 \endverbatim
 
 <P>
-Precision indicates how many of the mantissa bits should be stored on
-file. This number can be any value between 0 and 23 for floats and
-between 0 and 52 for doubles. Choosing a small precision is the most
-effective way to achieve good compression.
+Precision indicates how many of the mantissa bits should be stored on file. This
+number can be any value between 0 and 23 for floats and between 0 and 52 for
+doubles. Choosing a small precision is the most effective way to achieve good
+compression. Precision is reduced when fewer mantissa bits are stored than the
+type of the file has. The remaining bits are replaced by zeros, so the stored
+value is never larger in magnitude than the original one. With precision N, the
+relative error of normal numbers is smaller than 2^-N. The absolute error of
+subnormal numbers is smaller than 2^-N times the smallest normal number.
+
+<P>
+If float values in memory are written to a file of doubles without setting the
+precision, precision 23 is used, which stores the float values exactly.
 
 <P>
 The default and suggested setting is to use precision and zlib.

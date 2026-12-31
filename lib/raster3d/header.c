@@ -440,7 +440,7 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
 
     if (!RASTER3D_VALID_XDR_OPTION(useXdr))
         Rast3d_fatal_error("Rast3d_fill_header: invalid xdr option");
-    map->useXdr = useXdr; /* Only kept for backward compatibility */
+    map->useXdr = useXdr;
 
     map->offset = nofHeaderBytes;
 

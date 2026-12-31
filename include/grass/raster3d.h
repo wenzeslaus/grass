@@ -113,8 +113,8 @@ typedef struct RASTER3D_Map {
                         backward compatibility */
     int useRle;      /* RASTER3D_USE_RLE or RASTER3D_NO_RLE !!! only kept for
                         backward compatibility */
-    int useXdr;      /* RASTER3D_USE_XDR or RASTER3D_NO_XDR !!! only kept for
-                        backward compatibility */
+    int useXdr;      /* RASTER3D_USE_XDR (big-endian values, used for reduced
+                        precision) or RASTER3D_NO_XDR (native byte order) */
 
     /* pointer to first tile in file */
     int offset;
