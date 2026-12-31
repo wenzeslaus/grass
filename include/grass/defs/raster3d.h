@@ -109,9 +109,9 @@ void Rast3d_set_xdr_null_double(double *);
 void Rast3d_set_xdr_null_float(float *);
 int Rast3d_init_fp_xdr(RASTER3D_Map *, int);
 int Rast3d_init_copy_to_xdr(RASTER3D_Map *, int);
-int Rast3d_copy_to_xdr(const void *, int);
+int Rast3d_copy_to_xdr(RASTER3D_Map *, const void *, int);
 int Rast3d_init_copy_from_xdr(RASTER3D_Map *, int);
-int Rast3d_copy_from_xdr(int, void *);
+int Rast3d_copy_from_xdr(RASTER3D_Map *, int, void *);
 
 /* gradient.c */
 void Rast3d_gradient_double(RASTER3D_Array_double *, double *,

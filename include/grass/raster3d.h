@@ -180,6 +180,15 @@ typedef struct RASTER3D_Map {
     int tileXY, tileSize;
     int nxy, nTiles;
 
+    /* buffers and state for reading and writing of tiles; each map has its
+       own so that different maps can be used by different threads */
+
+    void *tmpCompress; /* compression support array; NULL if not compressed */
+    void *xdr;         /* xdr support array */
+    int xdrLength;     /* size of "xdr" in bytes */
+    size_t xdrOffset;  /* position in "xdr" of the next value to convert */
+    int xdrTileType;   /* type of the values converted to or from "xdr" */
+
     /* mask related information */
 
     int useMask; /* 1 if mask is used; 0 otherwise */
