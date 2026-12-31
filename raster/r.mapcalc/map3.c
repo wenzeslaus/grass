@@ -70,44 +70,35 @@ static int max_col = -INT_MAX;
 
 /****************************************************************************/
 
+/* Values of a row of an integer map, which are double in 3D raster maps */
+static DCELL *get_row_buffer(void)
+{
+    static DCELL *row_buffer;
+
+    if (!row_buffer)
+        row_buffer = G_malloc(columns * sizeof(DCELL));
+    return row_buffer;
+}
+
 static void read_row(void *handle, char *buf, int type, int depth, int row)
 {
     int i;
+    DCELL *values;
 
-    switch (type) {
-    case CELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
+    if (type != CELL_TYPE) {
+        Rast3d_get_block_window(handle, 0, row, depth, columns, 1, 1, buf,
+                                type);
+        return;
+    }
 
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, DCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, DCELL_TYPE))
-                SET_NULL_C(&((CELL *)buf)[i]);
-            else
-                ((CELL *)buf)[i] = (CELL)x;
-        }
-        break;
-    case FCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            float x;
-
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, FCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, FCELL_TYPE))
-                SET_NULL_F(&((FCELL *)buf)[i]);
-            else
-                ((FCELL *)buf)[i] = x;
-        }
-        break;
-    case DCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
-
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, DCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, DCELL_TYPE))
-                SET_NULL_D(&((DCELL *)buf)[i]);
-            else
-                ((DCELL *)buf)[i] = x;
-        }
-        break;
+    values = get_row_buffer();
+    Rast3d_get_block_window(handle, 0, row, depth, columns, 1, 1, values,
+                            DCELL_TYPE);
+    for (i = 0; i < columns; i++) {
+        if (IS_NULL_D(&values[i]))
+            SET_NULL_C(&((CELL *)buf)[i]);
+        else
+            ((CELL *)buf)[i] = (CELL)values[i];
     }
 }
 
@@ -115,51 +106,23 @@ static void write_row(void *handle, const char *buf, int type, int depth,
                       int row)
 {
     int i;
+    const void *values = buf;
 
-    switch (type) {
-    case CELL_TYPE:
+    if (type == CELL_TYPE) {
+        DCELL *row_buffer = get_row_buffer();
+
         for (i = 0; i < columns; i++) {
-            double x;
-
             if (IS_NULL_C(&((CELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, DCELL_TYPE);
+                SET_NULL_D(&row_buffer[i]);
             else
-                x = ((CELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 DCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
+                row_buffer[i] = ((CELL *)buf)[i];
         }
-        break;
-    case FCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            float x;
-
-            if (IS_NULL_F(&((FCELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, FCELL_TYPE);
-            else
-                x = ((FCELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 FCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
-        }
-        break;
-    case DCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
-
-            if (IS_NULL_D(&((DCELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, DCELL_TYPE);
-            else
-                x = ((DCELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 DCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
-        }
-        break;
+        values = row_buffer;
+        type = DCELL_TYPE;
     }
+
+    if (!Rast3d_put_row(handle, row, depth, values, type))
+        G_fatal_error(_("Error writing data"));
 }
 
 /****************************************************************************/
