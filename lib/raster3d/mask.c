@@ -99,20 +99,21 @@ int Rast3d_mask_open_old(void)
 
 /*--------------------------------------------------------------------------*/
 
+/* x, y, and z are cell indices in the region of the map, not in the window. */
 static float Rast3d_getMaskFloat(RASTER3D_Map *map, int x, int y, int z)
 {
     double north, east, top;
     float value;
 
-    north = ((double)map->window.rows - y - 0.5) / (double)map->window.rows *
-                (map->window.north - map->window.south) +
-            map->window.south;
-    east = ((double)x + 0.5) / (double)map->window.cols *
-               (map->window.east - map->window.west) +
-           map->window.west;
-    top = ((double)z + 0.5) / (double)map->window.depths *
-              (map->window.top - map->window.bottom) +
-          map->window.bottom;
+    north = ((double)map->region.rows - y - 0.5) / (double)map->region.rows *
+                (map->region.north - map->region.south) +
+            map->region.south;
+    east = ((double)x + 0.5) / (double)map->region.cols *
+               (map->region.east - map->region.west) +
+           map->region.west;
+    top = ((double)z + 0.5) / (double)map->region.depths *
+              (map->region.top - map->region.bottom) +
+          map->region.bottom;
 
     Rast3d_get_region_value(Rast3d_maskMap, north, east, top, &value,
                             FCELL_TYPE);
