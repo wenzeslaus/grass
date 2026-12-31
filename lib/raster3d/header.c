@@ -8,13 +8,6 @@
 
 /*---------------------------------------------------------------------------*/
 
-void *tmpCompress;
-int tmpCompressLength;
-void *xdr;
-int xdrLength;
-
-/*---------------------------------------------------------------------------*/
-
 #define RASTER3D_HEADER_TILEX         "TileDimensionX"
 #define RASTER3D_HEADER_TILEY         "TileDimensionY"
 #define RASTER3D_HEADER_TILEZ         "TileDimensionZ"
@@ -459,43 +452,6 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
     map->useLzw = useLzw; /* Only kept for backward compatibility */
     map->precision = precision;
 
-#define RLE_STATUS_BYTES 2
-
-    if (map->compression != RASTER3D_NO_COMPRESSION) {
-        if (tmpCompress == NULL) {
-            tmpCompressLength =
-                map->tileSize *
-                    RASTER3D_MAX(map->numLengthIntern, map->numLengthExtern) +
-                RLE_STATUS_BYTES;
-            tmpCompress = Rast3d_malloc(tmpCompressLength);
-            if (tmpCompress == NULL) {
-                Rast3d_error("Rast3d_fill_header: error in Rast3d_malloc");
-                return 0;
-            }
-        }
-        else if (map->tileSize * RASTER3D_MAX(map->numLengthIntern,
-                                              map->numLengthExtern) +
-                     RLE_STATUS_BYTES >
-                 tmpCompressLength) {
-            tmpCompressLength =
-                map->tileSize *
-                    RASTER3D_MAX(map->numLengthIntern, map->numLengthExtern) +
-                RLE_STATUS_BYTES;
-            tmpCompress = Rast3d_realloc(tmpCompress, tmpCompressLength);
-            if (tmpCompress == NULL) {
-                Rast3d_error("Rast3d_fill_header: error in Rast3d_realloc");
-                return 0;
-            }
-        }
-    }
-
-#define XDR_MISUSE_BYTES 10
-
-    if (!Rast3d_init_fp_xdr(map, XDR_MISUSE_BYTES)) {
-        Rast3d_error("Rast3d_fill_header: error in Rast3d_init_fp_xdr");
-        return 0;
-    }
-
     if ((!map->useCache) ||
         ((cache == RASTER3D_USE_CACHE_DEFAULT) && (g3d_cache_default == 0))) {
         map->useCache = 0;
@@ -521,6 +477,31 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
 
     if (!Rast3d_init_index(map, hasIndex)) {
         Rast3d_error("Rast3d_fill_header: error in Rast3d_init_index");
+        return 0;
+    }
+
+    /* These buffers are allocated last, so that no later step of opening can
+     * fail and leave them allocated. */
+
+#define RLE_STATUS_BYTES 2
+
+    map->tmpCompress = NULL;
+    if (map->compression != RASTER3D_NO_COMPRESSION) {
+        map->tmpCompress =
+            Rast3d_malloc(map->tileSize * RASTER3D_MAX(map->numLengthIntern,
+                                                       map->numLengthExtern) +
+                          RLE_STATUS_BYTES);
+        if (map->tmpCompress == NULL) {
+            Rast3d_error("Rast3d_fill_header: error in Rast3d_malloc");
+            return 0;
+        }
+    }
+
+#define XDR_MISUSE_BYTES 10
+
+    if (!Rast3d_init_fp_xdr(map, XDR_MISUSE_BYTES)) {
+        Rast3d_error("Rast3d_fill_header: error in Rast3d_init_fp_xdr");
+        Rast3d_free(map->tmpCompress);
         return 0;
     }
 
