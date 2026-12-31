@@ -101,6 +101,7 @@ int main(int argc, char *argv[])
     univar_stat *stats;
     char *infile, *zonemap;
     void *map, *zmap = NULL;
+    void *row_buffer, *zone_row_buffer = NULL;
     unsigned int rows, cols, depths;
     unsigned int x, y, z;
     double dmin, dmax;
@@ -254,15 +255,24 @@ int main(int argc, char *argv[])
     map_type = Rast3d_tile_type_map(map);
     stats = univar_stat_with_percentiles(map_type);
 
+    row_buffer = G_malloc((size_t)cols * Rast3d_length(map_type));
+    if (zone_info.n_zones)
+        zone_row_buffer = G_malloc((size_t)cols * Rast3d_length(zmap_type));
+
     for (z = 0; z < depths; z++) { /* From the bottom to the top */
         if (format != SHELL)
             G_percent(z, depths - 1, 2);
         for (y = 0; y < rows; y++) {
+            Rast3d_get_block_window(map, 0, y, z, cols, 1, 1, row_buffer,
+                                    map_type);
+            if (zone_info.n_zones)
+                Rast3d_get_block_window(zmap, 0, y, z, cols, 1, 1,
+                                        zone_row_buffer, zmap_type);
             for (x = 0; x < cols; x++) {
                 zone = 0;
                 if (zone_info.n_zones) {
                     if (zmap_type == FCELL_TYPE) {
-                        Rast3d_get_value(zmap, x, y, z, &val_f, FCELL_TYPE);
+                        val_f = ((FCELL *)zone_row_buffer)[x];
                         if (Rast3d_is_null_value_num(&val_f, FCELL_TYPE))
                             continue;
                         if (val_f < 0)
@@ -271,7 +281,7 @@ int main(int argc, char *argv[])
                             zone = val_f + 0.5;
                     }
                     else if (zmap_type == DCELL_TYPE) {
-                        Rast3d_get_value(zmap, x, y, z, &val_d, DCELL_TYPE);
+                        val_d = ((DCELL *)zone_row_buffer)[x];
                         if (Rast3d_is_null_value_num(&val_d, DCELL_TYPE))
                             continue;
                         if (val_d < 0)
@@ -282,7 +292,7 @@ int main(int argc, char *argv[])
                     zone -= zone_info.min;
                 }
                 if (map_type == FCELL_TYPE) {
-                    Rast3d_get_value(map, x, y, z, &val_f, map_type);
+                    val_f = ((FCELL *)row_buffer)[x];
                     if (!Rast3d_is_null_value_num(&val_f, map_type)) {
                         if (param.extended->answer) {
                             if (stats[zone].n >= stats[zone].n_alloc) {
@@ -317,7 +327,7 @@ int main(int argc, char *argv[])
                     stats[zone].size++;
                 }
                 else if (map_type == DCELL_TYPE) {
-                    Rast3d_get_value(map, x, y, z, &val_d, map_type);
+                    val_d = ((DCELL *)row_buffer)[x];
                     if (!Rast3d_is_null_value_num(&val_d, map_type)) {
                         if (param.extended->answer) {
                             if (stats[zone].n >= stats[zone].n_alloc) {
@@ -354,6 +364,9 @@ int main(int argc, char *argv[])
             }
         }
     }
+
+    G_free(row_buffer);
+    G_free(zone_row_buffer);
 
     /* close maps */
     Rast3d_close(map);
