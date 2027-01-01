@@ -131,6 +131,18 @@ void *Rast3d_open_cell_old(const char *name, const char *mapset,
 
     map->useXdr = useXdr;
 
+    /* With reduced precision, the native byte order lost the sign and
+     * exponent of values. A mask has only nulls and zeros, which are stored
+     * correctly in any byte order. */
+    if (compression != RASTER3D_NO_COMPRESSION && useXdr == RASTER3D_NO_XDR &&
+        Rast3d__is_precision_reduced(precision, type) && G_is_little_endian() &&
+        strcmp(map->fileName, RASTER3D_MASK_MAP) != 0)
+        G_warning(_("Values in 3D raster map <%s> are lost, and only its "
+                    "nulls are correct. The map was written by a version of "
+                    "GRASS which did not store its values correctly. Create "
+                    "the map again."),
+                  name);
+
     if (hasIndex) {
         /* see RASTER3D_openCell_new () for format of header */
         if ((!Rast3d_read_ints(map->data_fd, map->useXdr,
@@ -247,9 +259,6 @@ void *Rast3d_open_cell_new(const char *name, int typeIntern, int cache,
 
     Rast3d_make_mapset_map_directory(map->fileName);
 
-    /* XDR support has been removed */
-    map->useXdr = RASTER3D_NO_XDR;
-
     if (g3d_file_type == FCELL_TYPE) {
         if (precision > 23)
             precision = 23; /* 32 - 8 - 1 */
@@ -271,6 +280,12 @@ void *Rast3d_open_cell_new(const char *name, int typeIntern, int cache,
 
     if (compression == RASTER3D_NO_COMPRESSION)
         precision = RASTER3D_MAX_PRECISION;
+
+    /* Reduced precision drops the last bytes of each value, which are the least
+     * significant ones only in the XDR byte order. */
+    map->useXdr = Rast3d__is_precision_reduced(precision, g3d_file_type)
+                      ? RASTER3D_USE_XDR
+                      : RASTER3D_NO_XDR;
 
     if (RASTER3D_HAS_INDEX) {
         map->indexLongNbytes = sizeof(long);

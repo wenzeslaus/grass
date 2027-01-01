@@ -6,13 +6,11 @@
 
 /*---------------------------------------------------------------------------*/
 
-#define RASTER3D_LONG_LENGTH    sizeof(long)
+#define RASTER3D_LONG_LENGTH        sizeof(long)
 
-#define RASTER3D_XDR_INT_LENGTH 4 /* Only kept for backward compatibility */
-#define RASTER3D_XDR_DOUBLE_LENGTH                                            \
-    8                                 /* Only kept for backward compatibility \
-                                       */
-#define RASTER3D_XDR_FLOAT_LENGTH   4 /* Only kept for backward compatibility */
+#define RASTER3D_XDR_INT_LENGTH     4
+#define RASTER3D_XDR_DOUBLE_LENGTH  8
+#define RASTER3D_XDR_FLOAT_LENGTH   4
 
 #define RASTER3D_IS_CORRECT_TYPE(t) (((t) == FCELL_TYPE) || ((t) == DCELL_TYPE))
 
@@ -28,9 +26,8 @@
 #define RASTER3D_HAS_INDEX 1
 #define RASTER3D_NO_INDEX  0
 
-#define RASTER3D_USE_XDR   1 /* Only kept for backward compatibility */
-#define RASTER3D_NO_XDR    0 /* Only kept for backward compatibility */
-/* Only kept for backward compatibility */
+#define RASTER3D_USE_XDR   1
+#define RASTER3D_NO_XDR    0
 #define RASTER3D_VALID_XDR_OPTION(o) \
     (((o) == RASTER3D_USE_XDR) || ((o) == RASTER3D_NO_XDR))
 
@@ -67,6 +64,7 @@ extern RASTER3D_Region g3d_window;
 
 extern void Rast3d_fatal_error(const char * /* msg */, ...);
 extern void Rast3d_fatal_error_noargs(const char * /* msg */);
+extern int Rast3d__is_precision_reduced(int precision, int type);
 
 /*---------------------------------------------------------------------------*/
 

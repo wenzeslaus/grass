@@ -724,8 +724,11 @@ int Rast3d_fpcompress_read_xdr_nums(int fd, char *dst, int nofNum,
 
     nBytes = (isFloat ? XDR_FLOAT_LENGTH : XDR_DOUBLE_LENGTH);
 
+    /* A tile starts with a byte which says if RLE is used. With reduced
+     * precision, a second byte says how nulls are stored, so a tile with a few
+     * values can be one byte longer than the values and the first byte. */
     status = G_read_compressed(fd, fileBytes, (unsigned char *)compressBuf,
-                               nofNum * nBytes + 1, 2);
+                               nofNum * nBytes + 2, 2);
 
     if (status < 0) {
         Rast3d_error("Rast3d_fpcompress_read_xdr_nums: read error");
@@ -754,6 +757,15 @@ int Rast3d_fpcompress_read_xdr_nums(int fd, char *dst, int nofNum,
         dest = compressBuf;
         while (src != srcStop)
             *dest++ = *src++;
+    }
+    /* The size depends on the number of nulls with reduced precision. */
+    else if (!Rast3d__is_precision_reduced(precision,
+                                           isFloat ? FCELL_TYPE : DCELL_TYPE) &&
+             status != nofNum * nBytes + 1) {
+        Rast3d_error("Rast3d_fpcompress_read_xdr_nums: got %d bytes, "
+                     "expected %d",
+                     status, nofNum * nBytes + 1);
+        return 0;
     }
 
     if (isFloat)

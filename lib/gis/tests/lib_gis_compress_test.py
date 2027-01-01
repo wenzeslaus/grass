@@ -119,13 +119,22 @@ def compressed(xy_session_for_module):
     return get
 
 
-@pytest.mark.parametrize("difference", [-1, 1])
 @pytest.mark.parametrize("name", COMPRESSORS)
-def test_expand_size_mismatch(xy_session_for_module, compressed, name, difference):
-    """Expanded size different from the expected one is an error (-1)"""
-    stream = compressed(name)
-    size, _ = expand(xy_session_for_module, name, stream, len(DATA) + difference)
+def test_expand_dst_too_small(xy_session_for_module, compressed, name):
+    """Destination smaller than the expanded data is an error (-1)"""
+    size, _ = expand(xy_session_for_module, name, compressed(name), len(DATA) - 1)
     assert size == -1
+
+
+@pytest.mark.parametrize("extra", [1, 1000])
+@pytest.mark.parametrize("name", COMPRESSORS)
+def test_expand_dst_larger(xy_session_for_module, compressed, name, extra):
+    """Size of the data is returned when the destination is larger"""
+    size, data = expand(
+        xy_session_for_module, name, compressed(name), len(DATA) + extra
+    )
+    assert size == len(DATA)
+    assert data == DATA
 
 
 @pytest.mark.parametrize("name", STANDARD_COMPRESSORS)

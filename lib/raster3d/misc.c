@@ -72,6 +72,15 @@ void Rast3d_copy_values(const void *src, int offsSrc, int typeSrc, void *dst,
 
 /*---------------------------------------------------------------------------*/
 
+/* Returns 1 if not all mantissa bits of the file type are stored. */
+int Rast3d__is_precision_reduced(int precision, int type)
+{
+    return precision != RASTER3D_MAX_PRECISION &&
+           precision < (type == FCELL_TYPE ? 23 : 52);
+}
+
+/*---------------------------------------------------------------------------*/
+
 int Rast3d_length(int t)
 {
     if (!RASTER3D_IS_CORRECT_TYPE(t))
