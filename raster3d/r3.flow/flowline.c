@@ -166,7 +166,8 @@ void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
                                  sampled_map ? 1 : 0, *cat - 1);
             }
             else
-                Vect_append_point(points, point[0], point[1], point[2]);
+                Vect_append_point(points, new_point[0], new_point[1],
+                                  new_point[2]);
         }
         if (seed->flowaccum) {
             Rast3d_location2coord(region, new_point[1], new_point[0],

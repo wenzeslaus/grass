@@ -370,26 +370,24 @@ def test_accumulation_between_points(tools, session):
     np.testing.assert_array_equal(increase, 1)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The first vertex is doubled and the last one is missing",
-)
-def test_vertices(tools):
+@pytest.mark.parametrize("limit", [1, 10])
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_vertices(tools, direction, limit):
     """Flow line written as one line has the same vertices as its segments"""
-    write_seed(tools, 80, 50, 5.5)
+    write_seed(tools, 80, 50, 30.5)
     lines = {}
     for name, flags in (("line", ""), ("segments", "a")):
         tools.r3_flow(
             vector_field=["rotation_x", "rotation_y", "rotation_z"],
             flowline=name,
             seed_points="seed",
-            direction="up",
-            limit=10,
+            direction=direction,
+            limit=limit,
             flags=flags,
         )
         lines[name] = read_lines(tools, name)
     segments = np.array(lines["segments"])
+    assert len(segments) == limit
     np.testing.assert_array_equal(
         lines["line"][0], np.vstack([segments[0, :1], segments[:, 1]])
     )
