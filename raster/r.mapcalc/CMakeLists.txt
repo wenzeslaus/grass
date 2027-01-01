@@ -44,7 +44,7 @@ build_program(
 build_program(
     NAME r3.mapcalc
     SOURCES "${r3_mapcalc_SRCS}"
-    DEPENDS grass_btree grass_calc grass_gis grass_raster grass_raster3d
+    DEPENDS ${LIBM} grass_btree grass_calc grass_gis grass_raster grass_raster3d
     OPTIONAL_DEPENDS
         OpenMP::OpenMP_C
         Readline::History
