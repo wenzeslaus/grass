@@ -103,6 +103,37 @@ class TestArrayWriteReadRoundTrip:
         assert arr2.dtype == np.float64
         np.testing.assert_array_equal(arr, arr2)
 
+    @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32])
+    def test_roundtrip_negative_int(self, session_3x4, dtype):
+        """Negative integers keep their values."""
+        values = np.arange(-6, 6, dtype=dtype).reshape(3, 4)
+        values[0, 0] = np.iinfo(dtype).min + 1
+        arr = garray.array(dtype=dtype, env=session_3x4.env)
+        arr[:] = values
+        arr.write(mapname="negative_int", overwrite=True)
+
+        arr2 = garray.array(mapname="negative_int", env=session_3x4.env)
+        np.testing.assert_array_equal(arr2, values)
+
+    def test_negative_null_value(self, session_3x4):
+        """A negative value can be used as null."""
+        arr = garray.array(dtype=np.int8, env=session_3x4.env)
+        arr[:] = np.arange(-1, 11, dtype=np.int8).reshape(3, 4)
+        arr.write(mapname="negative_null", null=-1, overwrite=True)
+
+        arr2 = garray.array(mapname="negative_null", null=-99, env=session_3x4.env)
+        np.testing.assert_array_equal(arr2.ravel(), [-99, *range(11)])
+
+    @pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+    def test_roundtrip_large_unsigned_int(self, session_3x4, dtype):
+        """Unsigned integers with the highest bit set do not become negative."""
+        arr = garray.array(dtype=dtype, env=session_3x4.env)
+        arr[:] = np.iinfo(dtype).max
+        arr.write(mapname="unsigned_int", overwrite=True)
+
+        arr2 = garray.array(mapname="unsigned_int", env=session_3x4.env)
+        np.testing.assert_array_equal(arr2, np.iinfo(dtype).max)
+
 
 class TestArrayInt64Rejected:
     """Test that 64-bit integers are rejected with actionable error messages."""
@@ -142,3 +173,28 @@ class TestArray3dDtypeAutoDetection:
         """Empty 3D array without mapname should default to float64."""
         arr = garray.array3d(env=session_3d.env)
         assert arr.dtype == np.float64
+
+
+class TestArray3dIntegers:
+    """Test writing integer arrays to 3D raster maps, which are floating point."""
+
+    @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64])
+    def test_negative_int_3d(self, session_3d, dtype):
+        """Negative integers keep their values."""
+        values = np.arange(-6, 6, dtype=dtype).reshape(2, 2, 3)
+        arr = garray.array3d(dtype=dtype, env=session_3d.env)
+        arr[:] = values
+        arr.write(mapname="negative_int", overwrite=True)
+
+        arr2 = garray.array3d(mapname="negative_int", env=session_3d.env)
+        np.testing.assert_array_equal(arr2, values)
+
+    @pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.uint32])
+    def test_large_unsigned_int_3d(self, session_3d, dtype):
+        """Unsigned integers with the highest bit set do not become negative."""
+        arr = garray.array3d(dtype=dtype, env=session_3d.env)
+        arr[:] = np.iinfo(dtype).max
+        arr.write(mapname="unsigned_int", overwrite=True)
+
+        arr2 = garray.array3d(mapname="unsigned_int", env=session_3d.env)
+        np.testing.assert_array_equal(arr2, np.iinfo(dtype).max)
