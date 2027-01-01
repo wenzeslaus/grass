@@ -53,6 +53,27 @@ static int initCacheRead(RASTER3D_Map *map, int nCached)
 
 /*---------------------------------------------------------------------------*/
 
+/* Read the tile at the given position in the file-cache. */
+static int readCacheFile(RASTER3D_Map *map, long pos, void *tileBuf)
+{
+    size_t nBytes = (size_t)map->tileSize * map->numLengthIntern;
+    size_t offs = pos * (nBytes + sizeof(int));
+    ssize_t res;
+
+    if (lseek(map->cacheFD, offs, SEEK_SET) == -1) {
+        Rast3d_error("readCacheFile: can't position file");
+        return 0;
+    }
+    if ((res = read(map->cacheFD, tileBuf, nBytes)) < 0 ||
+        (size_t)res != nBytes) {
+        Rast3d_error("readCacheFile: can't read file");
+        return 0;
+    }
+    return 1;
+}
+
+/*---------------------------------------------------------------------------*/
+
 static int cacheWrite_readFun(int tileIndex, void *tileBuf, void *closure)
 {
     RASTER3D_Map *map = closure;
@@ -78,15 +99,8 @@ static int cacheWrite_readFun(int tileIndex, void *tileBuf, void *closure)
     nBytes = (size_t)map->tileSize * map->numLengthIntern;
     offs = pos * (nBytes + sizeof(int));
 
-    /* seek tile and read it into buffer */
-
-    if (lseek(map->cacheFD, offs, SEEK_SET) == -1) {
-        Rast3d_error("cacheWrite_readFun: can't position file");
-        return 0;
-    }
-    if ((res = read(map->cacheFD, tileBuf, nBytes)) < 0 ||
-        (size_t)res != nBytes) {
-        Rast3d_error("cacheWrite_readFun: can't read file");
+    if (!readCacheFile(map, pos, tileBuf)) {
+        Rast3d_error("cacheWrite_readFun: error in readCacheFile");
         return 0;
     }
 
@@ -266,71 +280,67 @@ int Rast3d_dispose_cache(RASTER3D_Map *map)
 
 /*---------------------------------------------------------------------------*/
 
-static int cacheFlushFun(int tileIndex, const void *tileBuf, void *closure)
+/* Write all tiles which are not in the output file yet in the order of their
+ * index, so that the file does not depend on the size of the cache. Neither the
+ * cache nor the file-cache changes. */
+static int writeAllTiles(RASTER3D_Map *map)
 {
-    RASTER3D_Map *map = closure;
+    RASTER3D_cache *cache = map->cache;
+    void *tileBuf = Rast3d_malloc(map->tileSize * map->numLengthIntern);
+    unsigned char *encoded = Rast3d_malloc(Rast3d__encoded_tile_bound(map));
+    int status = tileBuf != NULL && encoded != NULL;
+    int tileIndex;
 
-    if (!Rast3d_write_tile(map, tileIndex, tileBuf, map->typeIntern)) {
-        Rast3d_error("cacheFlushFun: error in Rast3d_write_tile");
-        return 0;
+    for (tileIndex = 0; status && tileIndex < map->nTiles; tileIndex++) {
+        const void *tile = NULL;
+        long pos = map->index[tileIndex];
+
+        if (pos <= -2) {
+            status = readCacheFile(map, -pos - 2, tileBuf);
+            tile = tileBuf;
+        }
+        else if (pos == -1) {
+            int elt = Rast3d_cache_hash_name2index(cache->hash, tileIndex);
+
+            if (elt != -1)
+                tile = cache->elts + (size_t)cache->eltSize * elt;
+        }
+
+        if (status && tile != NULL) {
+            int nBytes = Rast3d__encode_tile(map, tileIndex, tile,
+                                             map->typeIntern, encoded);
+
+            status = nBytes > 0 && Rast3d__write_encoded_tile(map, tileIndex,
+                                                              encoded, nBytes);
+        }
     }
 
-    return 1;
+    Rast3d_free(tileBuf);
+    Rast3d_free(encoded);
+
+    return status;
 }
 
 /*---------------------------------------------------------------------------*/
 
 int Rast3d_flush_all_tiles(RASTER3D_Map *map)
 {
-    size_t tileIndex, nBytes;
-    size_t offs;
-
-    if (map->operation == RASTER3D_READ_DATA) {
-        if (!Rast3d_cache_remove_all(map->cache)) {
-            Rast3d_error(
-                "Rast3d_flush_all_tiles: error in Rast3d_cache_remove_all");
+    if (map->operation == RASTER3D_WRITE_DATA) {
+        if (!writeAllTiles(map)) {
+            Rast3d_error("Rast3d_flush_all_tiles: error in writeAllTiles");
             return 0;
         }
-        return 1;
+        /* The file-cache is empty now. */
+        map->cachePosLast = -1;
     }
 
-    /* make cache write into output file instead of cache file */
-    Rast3d_cache_set_remove_fun(map->cache, cacheFlushFun, map);
-
-    /* first flush all the tiles which are in the file cache */
-
-    nBytes = (size_t)map->tileSize * map->numLengthIntern;
-
-    while (map->cachePosLast >= 0) {
-        offs = map->cachePosLast * (nBytes + sizeof(int)) + nBytes;
-
-        if (lseek(map->cacheFD, offs, SEEK_SET) == -1) {
-            Rast3d_error("Rast3d_flush_all_tiles: can't position file");
-            return 0;
-        }
-        if (read(map->cacheFD, &tileIndex, sizeof(int)) != sizeof(int)) {
-            Rast3d_error("Rast3d_flush_all_tiles: can't read file");
-            return 0;
-        }
-
-        if (!Rast3d_cache_load(map->cache, tileIndex)) {
-            Rast3d_error("Rast3d_flush_all_tiles: error in Rast3d_cache_load");
-            return 0;
-        }
-        if (!Rast3d_cache_flush(map->cache, tileIndex)) {
-            Rast3d_error("Rast3d_flush_all_tiles: error in Rast3d_cache_flush");
-            return 0;
-        }
-    }
-
-    /* then flush all the tiles which remain in the non-file cache */
-    if (!Rast3d_cache_flush_all(map->cache)) {
-        Rast3d_error("Rast3d_flush_all_tiles: error in Rast3d_cache_flush_all");
+    /* This also fails when a tile was lost because it could not be written to
+     * the file-cache. Many tools do not check that when they write a cell. */
+    if (!Rast3d_cache_remove_all(map->cache)) {
+        Rast3d_error(
+            "Rast3d_flush_all_tiles: error in Rast3d_cache_remove_all");
         return 0;
     }
-
-    /* now the cache should write into the cache file again */
-    Rast3d_cache_set_remove_fun(map->cache, cacheWrite_writeFun, map);
 
     return 1;
 }

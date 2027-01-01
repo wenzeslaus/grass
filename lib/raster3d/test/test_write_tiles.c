@@ -25,15 +25,18 @@
 
 #include "test_raster3d_lib.h"
 
-#define NAME   "test_write_tiles"
+#define NAME        "test_write_tiles"
 
 /* The last tiles in each direction are not complete. */
-#define COLS   50
-#define ROWS   40
-#define DEPTHS 132
-#define TILE_X 32
-#define TILE_Y 32
-#define TILE_Z 16
+#define COLS        50
+#define ROWS        40
+#define DEPTHS      132
+#define TILE_X      32
+#define TILE_Y      32
+#define TILE_Z      16
+
+/* All tiles fit to this cache. */
+#define LARGE_CACHE 40
 
 struct map_type {
     int file_type;
@@ -147,6 +150,22 @@ static int write_tile(RASTER3D_Map *map, const struct map_type *type,
     return Rast3d_write_tile_double(map, tile_index, double_tile);
 }
 
+/* Write all cells of a range of depths through the cache. Return the number of
+ * errors. */
+static int put_cells(RASTER3D_Map *map, const struct map_type *type,
+                     int first_depth, int end_depth)
+{
+    int x, y, z;
+    int errors = 0;
+
+    for (z = first_depth; z < end_depth; z++)
+        for (y = 0; y < ROWS; y++)
+            for (x = 0; x < COLS; x++)
+                errors +=
+                    !Rast3d_put_double(map, x, y, z, cell_value(type, x, y, z));
+    return errors;
+}
+
 /* Compare all cells and the range with what was written. Return the number of
  * errors. */
 static int check_map(const char *name, const struct map_type *type)
@@ -211,6 +230,104 @@ static int test_write_tile(const struct map_type *type)
     return errors;
 }
 
+/* Read a whole file of a map. The caller frees the result. */
+static unsigned char *read_file(const char *name, const char *element,
+                                size_t *size)
+{
+    char path[GPATH_MAX];
+    unsigned char *bytes;
+    long length;
+    FILE *file;
+
+    Rast3d_filename(path, element, name, G_mapset());
+    file = fopen(path, "rb");
+    if (file == NULL || fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0)
+        G_fatal_error("Unable to read <%s>", path);
+    rewind(file);
+    bytes = G_malloc(length);
+    *size = fread(bytes, 1, length, file);
+    if (*size != (size_t)length)
+        G_fatal_error("Unable to read <%s>", path);
+    fclose(file);
+    return bytes;
+}
+
+/* Compare the cells and the range of two maps byte by byte. Return the number
+ * of files which differ. */
+static int compare_files(const char *name, const char *expected_name)
+{
+    static const char *elements[] = {RASTER3D_CELL_ELEMENT,
+                                     RASTER3D_RANGE_ELEMENT};
+    int i;
+    int errors = 0;
+
+    for (i = 0; i < 2; i++) {
+        size_t size, expected_size;
+        unsigned char *bytes = read_file(name, elements[i], &size);
+        unsigned char *expected =
+            read_file(expected_name, elements[i], &expected_size);
+
+        errors += size != expected_size || memcmp(bytes, expected, size) != 0;
+        G_free(bytes);
+        G_free(expected);
+    }
+    return errors;
+}
+
+/* The tiles in the file are ordered by their index, both with all of them in
+ * the cache and with most of them in the temporary file. Flushing a part of the
+ * map before the rest is computed does not change the file. */
+static int test_cache_sizes(const struct map_type *type)
+{
+    static const int caches[] = {LARGE_CACHE, 1, 2, 10};
+    int i, tile;
+    int errors = 0;
+
+    for (i = 0; i < 4; i++) {
+        const char *name = i == 0 ? NAME "_expected" : NAME;
+        RASTER3D_Map *map = open_new_map(name, type, caches[i]);
+
+        if (i == 2) {
+            errors += put_cells(map, type, 0, 3 * TILE_Z);
+            errors += !Rast3d_flush_all_tiles(map);
+            errors += put_cells(map, type, 3 * TILE_Z, DEPTHS);
+        }
+        else
+            errors += put_cells(map, type, 0, DEPTHS);
+        errors += !Rast3d_flush_all_tiles(map);
+        for (tile = 1; tile < map->nTiles; tile++)
+            errors += map->index[tile] <= map->index[tile - 1];
+        errors += !Rast3d_close(map);
+        errors += check_map(name, type);
+        errors += compare_files(name, NAME "_expected");
+    }
+    return errors;
+}
+
+/* Tiles without any written cell have nulls, and a tile which is already in the
+ * file does not change. */
+static int test_few_tiles(const struct map_type *type)
+{
+    int z;
+    int errors = 0;
+    RASTER3D_Map *map = open_new_map(NAME, type, LARGE_CACHE);
+
+    errors += !Rast3d_put_double(map, 0, 0, DEPTHS - 1, 1);
+    errors += !Rast3d_flush_all_tiles(map);
+    errors += !Rast3d_put_double(map, 0, 0, DEPTHS - 1, 2);
+    errors += !Rast3d_close(map);
+
+    map = Rast3d_open_cell_old(NAME, G_mapset(), RASTER3D_DEFAULT_WINDOW,
+                               type->tile_type, RASTER3D_USE_CACHE_DEFAULT);
+    for (z = 0; z < DEPTHS; z++) {
+        double value = Rast3d_get_double_region(map, 0, 0, z);
+
+        errors += z == DEPTHS - 1 ? value != 1 : !Rast_is_d_null_value(&value);
+    }
+    Rast3d_close(map);
+    return errors;
+}
+
 #ifndef _WIN32
 /* Let files have at most so many bytes more than the file of the map has now,
  * as on a disk which is almost full. Without a map, remove the limit. */
@@ -248,6 +365,49 @@ static int test_write_tile_failure(const struct map_type *type)
     errors += check_map(NAME, type);
     return errors;
 }
+
+/* When the disk is full, flushing and closing fail, and there is no map. */
+static int test_flush_failure(const struct map_type *type, int cache, int bytes)
+{
+    int errors = 0;
+    RASTER3D_Map *map = open_new_map(NAME, type, cache);
+
+    G_remove("grid3", NAME);
+    errors += put_cells(map, type, 0, DEPTHS);
+    G_message("Warnings about writing and closing should follow.");
+    limit_file_size(map, bytes);
+    errors += Rast3d_flush_all_tiles(map) != 0;
+    errors += Rast3d_close(map) != 0;
+    limit_file_size(NULL, 0);
+    errors += G_find_raster3d(NAME, G_mapset()) != NULL;
+    return errors;
+}
+
+/* A tile which did not fit to the temporary file is lost. Many tools ignore
+ * this when they write a cell, so flushing and closing need to fail even when
+ * there is enough space again. */
+static int test_cache_file_failure(const struct map_type *type)
+{
+    int z;
+    int errors = 0;
+    int failed = 0;
+    RASTER3D_Map *map = open_new_map(NAME, type, 5);
+    int tile_bytes = map->tileSize * Rast3d_length(type->tile_type);
+
+    G_remove("grid3", NAME);
+    /* One of seven tiles fits to the temporary file and the second one does
+     * not. */
+    limit_file_size(map, tile_bytes + tile_bytes / 2);
+    for (z = 0; z < 7; z++)
+        failed += !Rast3d_put_double(map, 0, 0, z * TILE_Z, 1);
+    errors += failed != 1;
+    limit_file_size(NULL, 0);
+    G_message("Warnings about closing should follow.");
+    errors += Rast3d_flush_all_tiles(map) != 0;
+    errors += Rast3d_close(map) != 0;
+    errors += G_find_raster3d(NAME, G_mapset()) != NULL;
+    return errors;
+}
 #endif
 
 static int report(const char *test, int type, int errors)
@@ -271,6 +431,8 @@ int unit_test_write_tiles(void)
 
     for (i = 0; i < 4; i++) {
         sum += report("write_tile", i, test_write_tile(&types[i]));
+        sum += report("cache_sizes", i, test_cache_sizes(&types[i]));
+        sum += report("few_tiles", i, test_few_tiles(&types[i]));
     }
 
 #ifndef _WIN32
@@ -278,9 +440,14 @@ int unit_test_write_tiles(void)
     signal(SIGXFSZ, SIG_IGN);
     sum += report("write_tile_failure", 0, test_write_tile_failure(&types[0]));
     sum += report("write_tile_failure", 3, test_write_tile_failure(&types[3]));
+    sum += report("flush_failure", 0,
+                  test_flush_failure(&types[0], LARGE_CACHE, 10000));
+    sum += report("flush_failure", 1, test_flush_failure(&types[1], 2, 500000));
+    sum += report("cache_file_failure", 0, test_cache_file_failure(&types[0]));
 #endif
 
     G_remove("grid3", NAME);
+    G_remove("grid3", NAME "_expected");
 
     if (sum > 0)
         G_warning("\n-- raster3d write unit tests failure --");
