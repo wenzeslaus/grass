@@ -51,7 +51,8 @@
  * uous expansion scheme, you'll have to code your own.             *
  *                                                                  *
  * The function returns the number of bytes expanded into 'dst' or  *
- * and error code.                                                  *
+ * an error code. The number is smaller than dst_sz when dst is     *
+ * larger than needed, so callers which know the size check it.     *
  *                                                                  *
  * Errors include:                                                  *
  *        -1 -- Expansion failed.                                   *
@@ -217,13 +218,6 @@ int G_zlib_expand(unsigned char *src, int src_sz, unsigned char *dst,
     /* Number of bytes inflated to output stream is
      * updated buffer size
      */
-
-    if (dst_sz < 0 || nbytes != (unsigned int)dst_sz) {
-        /* TODO: it is not an error if destination is larger than needed */
-        G_warning(_("Got uncompressed size %d, expected %d"), (int)nbytes,
-                  dst_sz);
-        return -1;
-    }
 
     return (int)nbytes;
 } /* G_zlib_expand() */
