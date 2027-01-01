@@ -3,7 +3,26 @@
 #include <fcntl.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+#if defined(_OPENMP)
+#include <omp.h>
+#endif
+
+#include <grass/raster.h>
+
 #include "raster3d_intern.h"
+
+/* More threads gain little, and they take longer when other processes use the
+ * cores. */
+#define MAX_ENCODING_THREADS  8
+
+/* On a busy computer, threads for a smaller map take longer than one thread. */
+#define MIN_CELLS_FOR_THREADS (1 << 18)
+
+/* Size in memory of the tiles which threads encode before one thread writes
+ * them, at least one tile for each thread. The buffers need up to four times as
+ * much. With less, threads wait for each other more often. */
+#define ENCODING_BATCH_BYTES  (2 * 1024 * 1024)
 
 /*---------------------------------------------------------------------------*/
 
@@ -280,43 +299,152 @@ int Rast3d_dispose_cache(RASTER3D_Map *map)
 
 /*---------------------------------------------------------------------------*/
 
+/* One tile while it is encoded and written. Each tile has its own buffers, so
+ * different threads can encode different tiles. */
+struct encodedTile {
+    /* Copy of the open map with its own range, xdr, and tmpCompress. The rest
+     * is shared, so the copy is only for Rast3d__encode_tile(). */
+    RASTER3D_Map map;
+    int tileIndex;
+    /* Cells of the tile in the cache or in tileBuf */
+    const void *tile;
+    void *tileBuf;
+    unsigned char *encoded;
+    int nBytes;
+};
+
+/*---------------------------------------------------------------------------*/
+
+static void freeEncodedTiles(struct encodedTile *tiles, int nTiles)
+{
+    int i;
+
+    for (i = 0; tiles != NULL && i < nTiles; i++) {
+        Rast3d_free(tiles[i].map.xdr);
+        Rast3d_free(tiles[i].map.tmpCompress);
+        Rast3d_free(tiles[i].tileBuf);
+        Rast3d_free(tiles[i].encoded);
+    }
+    Rast3d_free(tiles);
+}
+
+/*---------------------------------------------------------------------------*/
+
+static struct encodedTile *newEncodedTiles(RASTER3D_Map *map, int nTiles)
+{
+    int i;
+    int status = 1;
+    struct encodedTile *tiles = Rast3d_malloc(nTiles * sizeof(*tiles));
+
+    for (i = 0; tiles != NULL && i < nTiles; i++) {
+        tiles[i].map = *map;
+        status &= Rast3d__init_buffers(&tiles[i].map);
+        tiles[i].tileBuf = Rast3d_malloc(map->tileSize * map->numLengthIntern);
+        tiles[i].encoded = Rast3d_malloc(Rast3d__encoded_tile_bound(map));
+        status &= tiles[i].tileBuf != NULL && tiles[i].encoded != NULL;
+    }
+    if (!status) {
+        freeEncodedTiles(tiles, nTiles);
+        return NULL;
+    }
+    return tiles;
+}
+
+/*---------------------------------------------------------------------------*/
+
+/* Get the number of threads for encoding the tiles of a map. This is the number
+ * which OpenMP would use, so it follows the nprocs option of the tool when the
+ * tool has one. */
+static int getEncodingThreads(const RASTER3D_Map *map G_UNUSED)
+{
+#if defined(_OPENMP)
+    double nCells =
+        (double)map->region.cols * map->region.rows * map->region.depths;
+
+    /* A tool can write several maps, each in one of its own threads. */
+    if (!omp_in_parallel() && nCells >= MIN_CELLS_FOR_THREADS)
+        return RASTER3D_MIN(omp_get_max_threads(), MAX_ENCODING_THREADS);
+#endif
+    return 1;
+}
+
+/*---------------------------------------------------------------------------*/
+
 /* Write all tiles which are not in the output file yet in the order of their
- * index, so that the file does not depend on the size of the cache. Neither the
- * cache nor the file-cache changes. */
+ * index, so that the file does not depend on the size of the cache or on the
+ * number of threads. Threads encode several tiles, and then one thread writes
+ * them. Neither the cache nor the file-cache changes. */
 static int writeAllTiles(RASTER3D_Map *map)
 {
     RASTER3D_cache *cache = map->cache;
-    void *tileBuf = Rast3d_malloc(map->tileSize * map->numLengthIntern);
-    unsigned char *encoded = Rast3d_malloc(Rast3d__encoded_tile_bound(map));
-    int status = tileBuf != NULL && encoded != NULL;
-    int tileIndex;
+    int nThreads = getEncodingThreads(map);
+    int maxTiles = 1;
+    struct encodedTile *tiles;
+    int status;
+    int tileIndex = 0;
 
-    for (tileIndex = 0; status && tileIndex < map->nTiles; tileIndex++) {
-        const void *tile = NULL;
-        long pos = map->index[tileIndex];
+    if (nThreads > 1) {
+        maxTiles =
+            ENCODING_BATCH_BYTES / (map->tileSize * map->numLengthIntern);
+        maxTiles = RASTER3D_MAX(maxTiles, nThreads);
+        maxTiles = RASTER3D_MIN(maxTiles, map->nTiles);
+    }
+    tiles = newEncodedTiles(map, maxTiles);
+    status = tiles != NULL;
 
-        if (pos <= -2) {
-            status = readCacheFile(map, -pos - 2, tileBuf);
-            tile = tileBuf;
+    while (status && tileIndex < map->nTiles) {
+        int i;
+        int nTiles = 0;
+
+        for (; status && tileIndex < map->nTiles && nTiles < maxTiles;
+             tileIndex++) {
+            struct encodedTile *t = &tiles[nTiles];
+            long pos = map->index[tileIndex];
+
+            if (pos <= -2) {
+                status = readCacheFile(map, -pos - 2, t->tileBuf);
+                t->tile = t->tileBuf;
+            }
+            else {
+                int elt = Rast3d_cache_hash_name2index(cache->hash, tileIndex);
+
+                /* The tile is already in the output file, or it has only
+                 * nulls, because no cell was written. */
+                if (pos >= 0 || elt == -1)
+                    continue;
+                t->tile = cache->elts + (size_t)cache->eltSize * elt;
+            }
+            t->tileIndex = tileIndex;
+            nTiles++;
         }
-        else if (pos == -1) {
-            int elt = Rast3d_cache_hash_name2index(cache->hash, tileIndex);
 
-            if (elt != -1)
-                tile = cache->elts + (size_t)cache->eltSize * elt;
+        if (!status || nTiles == 0)
+            break;
+
+#pragma omp parallel for num_threads(RASTER3D_MIN(nThreads, nTiles)) \
+    schedule(dynamic)
+        for (i = 0; i < nTiles; i++) {
+            struct encodedTile *t = &tiles[i];
+
+            Rast3d_range_init(&t->map);
+            t->nBytes = Rast3d__encode_tile(&t->map, t->tileIndex, t->tile,
+                                            map->typeIntern, t->encoded);
         }
 
-        if (status && tile != NULL) {
-            int nBytes = Rast3d__encode_tile(map, tileIndex, tile,
-                                             map->typeIntern, encoded);
+        for (i = 0; status && i < nTiles; i++) {
+            struct encodedTile *t = &tiles[i];
 
-            status = nBytes > 0 && Rast3d__write_encoded_tile(map, tileIndex,
-                                                              encoded, nBytes);
+            status = t->nBytes > 0 &&
+                     Rast3d__write_encoded_tile(map, t->tileIndex, t->encoded,
+                                                t->nBytes);
+            /* This ignores the null values in the range of a tile with only
+             * nulls. */
+            Rast_update_fp_range(t->map.range.min, &map->range);
+            Rast_update_fp_range(t->map.range.max, &map->range);
         }
     }
 
-    Rast3d_free(tileBuf);
-    Rast3d_free(encoded);
+    freeEncodedTiles(tiles, maxTiles);
 
     return status;
 }

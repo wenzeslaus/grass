@@ -418,6 +418,20 @@ The following is not safe in several threads at the same time:
 </UL>
 
 <P>
+The library itself uses threads in <TT>Rast3d_flush_all_tiles()</TT>, which
+<TT>Rast3d_close()</TT> calls, too. Several threads convert and compress tiles,
+and one thread writes them to the file in the order of their index, so the file
+does not depend on the number of threads. The number of threads is the OpenMP
+default, which a tool sets with <TT>G_set_omp_num_threads()</TT>, up to a limit
+of the library. One thread is used for small maps and when the function is
+called in a parallel region of a tool.
+
+<P>
+A process which wrote a map with more than one thread should not fork and then
+write a map in the child process, because the OpenMP library of GCC does not
+support that. Start child processes before writing, or with the spawn method.
+
+<P>
 
 \section Include_File Include File
 

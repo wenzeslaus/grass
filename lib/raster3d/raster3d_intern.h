@@ -59,6 +59,7 @@ extern RASTER3D_Region g3d_window;
 extern void Rast3d_fatal_error(const char * /* msg */, ...);
 extern void Rast3d_fatal_error_noargs(const char * /* msg */);
 
+int Rast3d__init_buffers(RASTER3D_Map *);
 int Rast3d__fpcompress_encode_bound(int, int);
 int Rast3d__fpcompress_encode_xdr_nums(char *, int, int, char *, int,
                                        unsigned char *);

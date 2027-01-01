@@ -354,6 +354,44 @@ int Rast3d__compute_cache_size(RASTER3D_Map *map, int cacheCode)
 
 /*---------------------------------------------------------------------------*/
 
+#define RLE_STATUS_BYTES 2
+#define XDR_MISUSE_BYTES 10
+
+/*!
+ * \brief Allocate the buffers xdr and tmpCompress of a map
+ *
+ * On failure, both are NULL.
+ *
+ * \param map map with the type, compression, and tile size set
+ * \return 1 on success, 0 on failure
+ */
+int Rast3d__init_buffers(RASTER3D_Map *map)
+{
+    map->xdr = NULL;
+    map->tmpCompress = NULL;
+    if (map->compression != RASTER3D_NO_COMPRESSION) {
+        map->tmpCompress =
+            Rast3d_malloc(map->tileSize * RASTER3D_MAX(map->numLengthIntern,
+                                                       map->numLengthExtern) +
+                          RLE_STATUS_BYTES);
+        if (map->tmpCompress == NULL) {
+            Rast3d_error("Rast3d__init_buffers: error in Rast3d_malloc");
+            return 0;
+        }
+    }
+
+    if (!Rast3d_init_fp_xdr(map, XDR_MISUSE_BYTES)) {
+        Rast3d_error("Rast3d__init_buffers: error in Rast3d_init_fp_xdr");
+        Rast3d_free(map->tmpCompress);
+        map->tmpCompress = NULL;
+        return 0;
+    }
+
+    return 1;
+}
+
+/*---------------------------------------------------------------------------*/
+
 /* this function does actually more than filling the header fields of the */
 /* RASTER3D-Map structure. It also allocates memory for compression and xdr, */
 /* and initializes the index and cache. This function should be taken apart. */
@@ -483,25 +521,8 @@ int Rast3d_fill_header(RASTER3D_Map *map, int operation, int compression,
     /* These buffers are allocated last, so that no later step of opening can
      * fail and leave them allocated. */
 
-#define RLE_STATUS_BYTES 2
-
-    map->tmpCompress = NULL;
-    if (map->compression != RASTER3D_NO_COMPRESSION) {
-        map->tmpCompress =
-            Rast3d_malloc(map->tileSize * RASTER3D_MAX(map->numLengthIntern,
-                                                       map->numLengthExtern) +
-                          RLE_STATUS_BYTES);
-        if (map->tmpCompress == NULL) {
-            Rast3d_error("Rast3d_fill_header: error in Rast3d_malloc");
-            return 0;
-        }
-    }
-
-#define XDR_MISUSE_BYTES 10
-
-    if (!Rast3d_init_fp_xdr(map, XDR_MISUSE_BYTES)) {
-        Rast3d_error("Rast3d_fill_header: error in Rast3d_init_fp_xdr");
-        Rast3d_free(map->tmpCompress);
+    if (!Rast3d__init_buffers(map)) {
+        Rast3d_error("Rast3d_fill_header: error in Rast3d__init_buffers");
         return 0;
     }
 

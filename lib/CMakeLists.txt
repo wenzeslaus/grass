@@ -180,6 +180,7 @@ build_library_in_subdir(
     raster3d
     NAME grass_raster3d
     DEPENDS ${LIBM} grass_gis grass_raster
+    OPTIONAL_DEPENDS OpenMP::OpenMP_C
 )
 
 build_program_in_subdir(

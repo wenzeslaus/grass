@@ -21,13 +21,19 @@
 #include <sys/stat.h>
 #endif
 
+#if defined(_OPENMP)
+#include <omp.h>
+#endif
+
 #include <grass/raster.h>
 
 #include "test_raster3d_lib.h"
 
 #define NAME        "test_write_tiles"
 
-/* The last tiles in each direction are not complete. */
+/* This is more cells than MIN_CELLS_FOR_THREADS in cache.c, so the library uses
+ * threads, and it encodes the tiles in two or more parts. The last tiles in
+ * each direction are not complete. */
 #define COLS        50
 #define ROWS        40
 #define DEPTHS      132
@@ -43,6 +49,7 @@ struct map_type {
     /* Type of the tiles in memory when the map is written */
     int tile_type;
     int compression;
+    int precision;
 };
 
 /* 64 bits which look random and depend only on the cell */
@@ -110,7 +117,7 @@ static RASTER3D_Map *open_new_map(const char *name, const struct map_type *type,
 
     map = Rast3d_open_new_param(name, type->tile_type, cache, &region,
                                 type->file_type, type->compression,
-                                RASTER3D_MAX_PRECISION, TILE_X, TILE_Y, TILE_Z);
+                                type->precision, TILE_X, TILE_Y, TILE_Z);
     if (map == NULL)
         G_fatal_error("Unable to create <%s>", name);
     return map;
@@ -328,6 +335,60 @@ static int test_few_tiles(const struct map_type *type)
     return errors;
 }
 
+/* The files are the same for any number of threads. */
+static int test_thread_counts(const struct map_type *type)
+{
+    static const int threads[] = {1, 2, 7};
+    int i;
+    int errors = 0;
+
+    for (i = 0; i < 6; i++) {
+        const char *name = i == 0 ? NAME "_expected" : NAME;
+        RASTER3D_Map *map =
+            open_new_map(name, type, i % 2 == 0 ? LARGE_CACHE : 2);
+
+#if defined(_OPENMP)
+        omp_set_num_threads(threads[i / 2]);
+#endif
+        errors += put_cells(map, type, 0, DEPTHS);
+        errors += !Rast3d_flush_all_tiles(map);
+        errors += !Rast3d_close(map);
+        errors += compare_files(name, NAME "_expected");
+    }
+    /* Reduced precision changes the values. */
+    if (type->precision == RASTER3D_MAX_PRECISION)
+        errors += check_map(NAME, type);
+    return errors;
+}
+
+/* Write all tiles of different maps at the same time, one map in each thread
+ * of a tool. */
+static int test_flush_in_threads(const struct map_type *types, int n_types)
+{
+    int i;
+    int errors = 0;
+    char names[3][GNAME_MAX];
+    RASTER3D_Map *maps[3];
+
+    for (i = 0; i < 3; i++) {
+        snprintf(names[i], GNAME_MAX, "%s_%d", NAME, i);
+        maps[i] = open_new_map(names[i], &types[i % n_types], 2 + i);
+        errors += put_cells(maps[i], &types[i % n_types], 0, DEPTHS);
+    }
+
+#pragma omp parallel for num_threads(3) schedule(static, 1) \
+    reduction(+ : errors)
+    for (i = 0; i < 3; i++)
+        errors += !Rast3d_flush_all_tiles(maps[i]);
+
+    for (i = 0; i < 3; i++) {
+        errors += !Rast3d_close(maps[i]);
+        errors += check_map(names[i], &types[i % n_types]);
+        G_remove("grid3", names[i]);
+    }
+    return errors;
+}
+
 #ifndef _WIN32
 /* Let files have at most so many bytes more than the file of the map has now,
  * as on a disk which is almost full. Without a map, remove the limit. */
@@ -420,12 +481,17 @@ static int report(const char *test, int type, int errors)
 int unit_test_write_tiles(void)
 {
     static const struct map_type types[] = {
-        {FCELL_TYPE, FCELL_TYPE, RASTER3D_COMPRESSION},
-        {DCELL_TYPE, DCELL_TYPE, RASTER3D_COMPRESSION},
-        {FCELL_TYPE, DCELL_TYPE, RASTER3D_COMPRESSION},
-        {DCELL_TYPE, FCELL_TYPE, RASTER3D_NO_COMPRESSION}};
+        {FCELL_TYPE, FCELL_TYPE, RASTER3D_COMPRESSION, RASTER3D_MAX_PRECISION},
+        {DCELL_TYPE, DCELL_TYPE, RASTER3D_COMPRESSION, RASTER3D_MAX_PRECISION},
+        {FCELL_TYPE, DCELL_TYPE, RASTER3D_COMPRESSION, RASTER3D_MAX_PRECISION},
+        {DCELL_TYPE, FCELL_TYPE, RASTER3D_NO_COMPRESSION,
+         RASTER3D_MAX_PRECISION},
+        {DCELL_TYPE, FCELL_TYPE, RASTER3D_COMPRESSION, 10}};
     int i;
     int sum = 0;
+#if defined(_OPENMP)
+    int max_threads = omp_get_max_threads();
+#endif
 
     G_message("\n++ Running raster3d write unit tests ++");
 
@@ -434,17 +500,33 @@ int unit_test_write_tiles(void)
         sum += report("cache_sizes", i, test_cache_sizes(&types[i]));
         sum += report("few_tiles", i, test_few_tiles(&types[i]));
     }
+    for (i = 0; i < 5; i++)
+        sum += report("thread_counts", i, test_thread_counts(&types[i]));
+    sum += report("flush_in_threads", 0, test_flush_in_threads(types, 4));
 
 #ifndef _WIN32
     /* Without this, the process ends when a file reaches the limit. */
     signal(SIGXFSZ, SIG_IGN);
     sum += report("write_tile_failure", 0, test_write_tile_failure(&types[0]));
     sum += report("write_tile_failure", 3, test_write_tile_failure(&types[3]));
-    sum += report("flush_failure", 0,
-                  test_flush_failure(&types[0], LARGE_CACHE, 10000));
-    sum += report("flush_failure", 1, test_flush_failure(&types[1], 2, 500000));
     sum += report("cache_file_failure", 0, test_cache_file_failure(&types[0]));
+    for (i = 1; i < 6; i += 4) {
+#if defined(_OPENMP)
+        omp_set_num_threads(i);
 #endif
+        /* The second one fails after a part of the tiles was written. */
+        sum += report("flush_failure", 0,
+                      test_flush_failure(&types[0], LARGE_CACHE, 10000));
+        sum += report("flush_failure", 1,
+                      test_flush_failure(&types[1], 2, 500000));
+    }
+#endif
+
+#if defined(_OPENMP)
+    omp_set_num_threads(max_threads);
+    if (max_threads == 1)
+#endif
+        G_message("Only one thread may be used, so threads were not tested");
 
     G_remove("grid3", NAME);
     G_remove("grid3", NAME "_expected");
