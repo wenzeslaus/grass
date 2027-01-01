@@ -130,6 +130,8 @@ void raster_to_g3d(void *map, RASTER3D_Region region, int *fd)
                     else {
                         dvalue = *(CELL *)ptr;
                     }
+                    if (param.mask->answer)
+                        Rast3d_mask_num(map, x, y, z, &dvalue, DCELL_TYPE);
                     if (Rast3d_put_value(map, x, y, z, (char *)&dvalue,
                                          DCELL_TYPE) < 0)
                         fatal_error(map, fd, depths,
@@ -142,6 +144,8 @@ void raster_to_g3d(void *map, RASTER3D_Region region, int *fd)
                     else {
                         fvalue = *(FCELL *)ptr;
                     }
+                    if (param.mask->answer)
+                        Rast3d_mask_num(map, x, y, z, &fvalue, FCELL_TYPE);
                     if (Rast3d_put_value(map, x, y, z, (char *)&fvalue,
                                          FCELL_TYPE) < 0)
                         fatal_error(map, fd, depths,
@@ -154,6 +158,8 @@ void raster_to_g3d(void *map, RASTER3D_Region region, int *fd)
                     else {
                         dvalue = *(DCELL *)ptr;
                     }
+                    if (param.mask->answer)
+                        Rast3d_mask_num(map, x, y, z, &dvalue, DCELL_TYPE);
                     if (Rast3d_put_value(map, x, y, z, (char *)&dvalue,
                                          DCELL_TYPE) < 0)
                         fatal_error(map, fd, depths,
@@ -183,7 +189,6 @@ int main(int argc, char *argv[])
     int *fd = NULL; /*The filehandler array for the 2D inputmaps */
     int cols, rows, opencells;
     char *name;
-    int changemask = 0;
     int maptype_tmp, nofile = 0;
     int maxSize;
 
@@ -290,26 +295,8 @@ int main(int argc, char *argv[])
     if (map == NULL)
         fatal_error(map, fd, opencells, _("Error opening 3D raster map"));
 
-    /*if requested set the Mask on */
-    if (param.mask->answer) {
-        if (Rast3d_mask_file_exists()) {
-            changemask = 0;
-            if (Rast3d_mask_is_off(map)) {
-                Rast3d_mask_on(map);
-                changemask = 1;
-            }
-        }
-    }
-
     /*Create the RASTER3D Rastermap */
     raster_to_g3d(map, region, fd);
-
-    /*We set the Mask off, if it was off before */
-    if (param.mask->answer) {
-        if (Rast3d_mask_file_exists())
-            if (Rast3d_mask_is_on(map) && changemask)
-                Rast3d_mask_off(map);
-    }
 
     /*Loop over all output maps! close */
     for (i = 0; i < region.depths; i++)

@@ -11,9 +11,11 @@ the 3D raster created by case N.
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import grass.script as gs
+import grass.script.array as garray
 from grass.tools import Tools
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -75,3 +77,41 @@ def test_rast3elev_matches_reference(
     )
     data = tools.r3_out_ascii(input=output, precision=0).stdout
     assert data == (DATA_DIR / f"{output}.ref").read_text()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"input": "raster_double", "elevation": "elev_25_double", "flags": "lu"},
+        {
+            "input": ["elev_45_double", "elev_25_double"],
+            "elevation": ["elev_45_double", "elev_25_double"],
+            "lower": 1,
+        },
+    ],
+    ids=["one_elevation", "two_elevations"],
+)
+def test_mask(elevation_session, options):
+    """Cells which are null in the 3D mask are null only with the flag"""
+    tools = Tools(session=elevation_session, overwrite=True)
+    env = elevation_session.env
+    mask = garray.array3d(env=env)
+    masked_out = np.random.default_rng(1).random(mask.shape) < 0.4
+    mask[...] = np.where(masked_out, np.nan, 1)
+    tools.r_to_rast3elev(**options, output="without_mask")
+    assert mask.write("RASTER3D_MASK") == 0
+    masked_options = {**options, "flags": options.get("flags", "") + "m"}
+    try:
+        tools.r_to_rast3elev(**options, output="mask_not_used")
+        tools.r_to_rast3elev(**masked_options, output="masked")
+    finally:
+        tools.g_remove(type="raster_3d", name="RASTER3D_MASK", flags="f")
+    values = garray.array3d("without_mask", null=np.nan, env=env)
+    assert np.count_nonzero(~np.isnan(values[masked_out])) > 0
+    np.testing.assert_array_equal(
+        garray.array3d("mask_not_used", null=np.nan, env=env), values
+    )
+    np.testing.assert_array_equal(
+        garray.array3d("masked", null=np.nan, env=env),
+        np.where(masked_out, np.nan, values),
+    )

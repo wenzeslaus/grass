@@ -142,25 +142,21 @@ def test_different_types(tools, slices):
         tools.r_to_rast3(input=["dcell_0", "fcell_1"], output="different_types")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The mask is applied only when a 3D raster is read",
-)
-def test_mask(session, tools, slices):
-    """Cells which are null in the 3D mask are null with the flag"""
+@pytest.mark.parametrize("raster_type", TYPES)
+def test_mask(session, tools, slices, raster_type):
+    """Cells which are null in the 3D mask are null only with the flag"""
     masked_out = np.random.default_rng(3).random(SHAPE) < 0.4
     mask = garray.array3d(env=session.env)
     mask[...] = np.where(masked_out, np.nan, 1)
     assert mask.write("RASTER3D_MASK") == 0
+    names = [f"{raster_type}_{depth}" for depth in range(SHAPE[0])]
     try:
-        tools.r_to_rast3(
-            input=[f"dcell_{depth}" for depth in range(SHAPE[0])],
-            output="masked",
-            flags="m",
-        )
+        tools.r_to_rast3(input=names, output="all")
+        tools.r_to_rast3(input=names, output="masked", flags="m")
     finally:
         tools.g_remove(type="raster_3d", name="RASTER3D_MASK", flags="f")
+    values = slices[raster_type]
+    np.testing.assert_array_equal(read_volume("all", session), values)
     np.testing.assert_array_equal(
-        read_volume("masked", session), np.where(masked_out, np.nan, slices["dcell"])
+        read_volume("masked", session), np.where(masked_out, np.nan, values)
     )
