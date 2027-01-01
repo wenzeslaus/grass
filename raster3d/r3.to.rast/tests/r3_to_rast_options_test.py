@@ -150,35 +150,18 @@ def test_mask(session, tools, volume):
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="History is written under a name without leading zeros",
-)
-def test_history_exists(tools, volume):
-    """History of each slice has its level"""
-    tools.r3_to_rast(input="volume_double", output="slice")
-    for level in range(1, SHAPE[0] + 1):
-        history = tools.r_info(map=f"slice_{level:05}", flags="h").text
-        assert f"Level {level} of {SHAPE[0]}" in history
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Top of each slice is computed from its number without the resolution",
-)
-def test_history_z_range(session, tools, volume):
-    """History of each slice has the bottom and the top of the slice"""
-    tools.r3_to_rast(input="volume_double", output="levels")
-    env = gs.gisenv(env=session.env)
-    directory = Path(env["GISDBASE"], env["LOCATION_NAME"], env["MAPSET"], "hist")
+def test_history(session, tools, volume):
+    """History of each slice has the level, the bottom, and the top of the slice"""
+    tools.r3_to_rast(input="volume_double", output="level")
     for level, (bottom, top) in enumerate(
         [(-10, -5), (-5, 0), (0, 5), (5, 10)], start=1
     ):
-        # Read the files, because the history can have a name without leading zeros.
-        history = "".join(
-            path.read_text() for path in directory.glob(f"levels_*{level}")
-        )
+        history = tools.r_info(map=f"level_{level:05}", flags="h").text
         assert f"Level {level} of {SHAPE[0]}" in history
         assert f"Level z-range: {bottom:.6f} to {top:.6f}" in history
+    # There is no history with any other name.
+    env = gs.gisenv(env=session.env)
+    directory = Path(env["GISDBASE"], env["LOCATION_NAME"], env["MAPSET"], "hist")
+    assert sorted(path.name for path in directory.glob("level_*")) == [
+        f"level_{level:05}" for level in range(1, SHAPE[0] + 1)
+    ]
