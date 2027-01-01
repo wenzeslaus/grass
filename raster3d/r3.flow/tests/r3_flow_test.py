@@ -53,11 +53,7 @@ def tools(session):
 
 
 def write_seed(tools, x, y, z):
-    """Write one 3D point as a vector map called seed
-
-    The points in the tests are not at centers of cells, where the first velocity is
-    taken from a neighboring cell.
-    """
+    """Write one 3D point as a vector map called seed"""
     tools.v_in_ascii(
         input=io.StringIO(f"{x}|{y}|{z}\n"), output="seed", z=3, flags="zt"
     )
@@ -136,6 +132,58 @@ def test_both_directions(tools):
     np.testing.assert_array_equal(down[0], [80, 50, 30.5])
     assert up[-1, 2] > 55
     assert down[-1, 2] < 5
+
+
+@pytest.mark.parametrize("resolution", [10, 0.1])
+@pytest.mark.parametrize("source", ["vector_field", "input"])
+def test_velocity_at_centers(tools, source, resolution):
+    """A flow line starts in each cell with the velocity of the cell
+
+    With the resolution of 0.1, coordinates of centers of cells are rounded.
+    """
+    cols, rows, depths = 8, 6, 5
+    tools.g_region(
+        n=rows * resolution,
+        s=0,
+        e=cols * resolution,
+        w=0,
+        t=depths * resolution,
+        b=0,
+        res3=resolution,
+    )
+    if source == "input":
+        tools.r3_mapcalc(
+            expression="scalar = 7.0 * row()^2 + 2.0 * col()^3 - depth()^2 * row()"
+        )
+        tools.r3_gradient(input="scalar", output=["center_x", "center_y", "center_z"])
+        inputs = {"input": "scalar"}
+    else:
+        # Values of neighboring cells differ in all directions.
+        for name, factor in (("x", 7), ("y", 5), ("z", 11)):
+            tools.r3_mapcalc(
+                expression=f"center_{name} = "
+                f"1.0 + ({factor} * row() + 5 * col() + 3 * depth()) % 13"
+            )
+        inputs = {"vector_field": ["center_x", "center_y", "center_z"]}
+    tools.r3_mapcalc(expression="velocity = sqrt(center_x^2 + center_y^2 + center_z^2)")
+    tools.r3_flow(
+        **inputs,
+        flowline="lines",
+        sampled="velocity",
+        flags="a",
+        skip=[1, 1, 1],
+        direction="up",
+        # One step which is too short to change the velocity
+        step=1e-6,
+        limit=1,
+    )
+    records = tools.v_db_select(map="lines", format="json")["records"]
+    assert len(records) == cols * rows * depths
+    np.testing.assert_allclose(
+        [record["velocity"] for record in records],
+        [record["sampled"] for record in records],
+        rtol=1e-4,
+    )
 
 
 def cell_centers(points):
@@ -227,13 +275,11 @@ def accumulation_along_axis(tools, session, direction, step):
     return actual, counts if sign > 0 else np.flip(counts, axis)
 
 
-@pytest.mark.parametrize("direction", ["east", "south", "north", "top"])
+@pytest.mark.parametrize("direction", DIRECTIONS)
 def test_uniform_accumulation(tools, session, direction):
     """Accumulation is the number of cells upstream with short steps"""
     actual, expected = accumulation_along_axis(tools, session, direction, step=0.05)
-    # No flow lines start in the last depth and the last column.
-    inside = np.s_[:-1, :, :-1]
-    np.testing.assert_array_equal(actual[inside], expected[inside])
+    np.testing.assert_array_equal(actual, expected)
 
 
 def crossed_cells(start, direction, shape):
@@ -271,8 +317,7 @@ def test_oblique_accumulation(tools, session):
 
 def test_skip(tools):
     """Flow lines start in centers of cells with the given spacing"""
-    # No flow lines start in the last depth, so the region has one more depth.
-    tools.g_region(**UNIFORM_REGION | {"t": 60})
+    tools.g_region(**UNIFORM_REGION)
     for name, value in (("x", 1.0), ("y", 0.0), ("z", 0.0)):
         tools.r3_mapcalc(expression=f"uniform_{name} = {value}")
     tools.r3_flow(
@@ -288,19 +333,6 @@ def test_skip(tools):
     np.testing.assert_array_equal(np.unique(starts[:, 0]), [5, 35, 65])
     np.testing.assert_array_equal(np.diff(np.unique(starts[:, 1])), [20, 20])
     np.testing.assert_array_equal(np.unique(starts[:, 2]), [5, 25, 45])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Velocity at the center of a cell is taken from the next cell to the east and "
-    "above, which is outside of the region in the last column and depth",
-)
-@pytest.mark.parametrize("direction", DIRECTIONS)
-def test_accumulation_in_last_cells(tools, session, direction):
-    """Flow lines start also in the last column and depth"""
-    actual, expected = accumulation_along_axis(tools, session, direction, step=0.05)
-    np.testing.assert_array_equal(actual, expected)
 
 
 @pytest.mark.xfail(
