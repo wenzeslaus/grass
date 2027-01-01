@@ -288,3 +288,76 @@ def test_skip(tools):
     np.testing.assert_array_equal(np.unique(starts[:, 0]), [5, 35, 65])
     np.testing.assert_array_equal(np.diff(np.unique(starts[:, 1])), [20, 20])
     np.testing.assert_array_equal(np.unique(starts[:, 2]), [5, 25, 45])
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Velocity at the center of a cell is taken from the next cell to the east and "
+    "above, which is outside of the region in the last column and depth",
+)
+@pytest.mark.parametrize("direction", DIRECTIONS)
+def test_accumulation_in_last_cells(tools, session, direction):
+    """Flow lines start also in the last column and depth"""
+    actual, expected = accumulation_along_axis(tools, session, direction, step=0.05)
+    np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Cells before the second point and after the last point of a flow line, and "
+    "cells between points of flow parallel to an axis, are not counted",
+)
+@pytest.mark.parametrize("direction", ["east", "south", "north", "top"])
+def test_accumulation_with_default_step(tools, session, direction):
+    """Accumulation does not depend on the step
+
+    In a uniform field, the step grows to its maximum, which is more than two cells
+    here.
+    """
+    actual, expected = accumulation_along_axis(tools, session, direction, step=0.25)
+    inside = np.s_[:-1, :, :-1]
+    np.testing.assert_array_equal(actual[inside], expected[inside])
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Cells between two points are not counted when a component is zero",
+)
+def test_accumulation_between_points(tools, session):
+    """Accumulation increases by one from each cell to the next one
+
+    Points of a flow line are more than two cells apart with the default step.
+    """
+    actual, _ = accumulation_along_axis(tools, session, "east", step=0.25)
+    # Cells close to the first and last point of a line can be missed, too. The
+    # increase does not depend on them in these columns.
+    increase = np.diff(actual[:-1, :, 1:-1], axis=2)
+    np.testing.assert_array_equal(increase, 1)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="The first vertex is doubled and the last one is missing",
+)
+def test_vertices(tools):
+    """Flow line written as one line has the same vertices as its segments"""
+    write_seed(tools, 80, 50, 5.5)
+    lines = {}
+    for name, flags in (("line", ""), ("segments", "a")):
+        tools.r3_flow(
+            vector_field=["rotation_x", "rotation_y", "rotation_z"],
+            flowline=name,
+            seed_points="seed",
+            direction="up",
+            limit=10,
+            flags=flags,
+        )
+        lines[name] = read_lines(tools, name)
+    segments = np.array(lines["segments"])
+    np.testing.assert_array_equal(
+        lines["line"][0], np.vstack([segments[0, :1], segments[:, 1]])
+    )
