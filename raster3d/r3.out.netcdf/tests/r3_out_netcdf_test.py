@@ -251,3 +251,37 @@ def test_projection(tmp_path, epsg, names, units, method, proj_string):
     # The attribute with the PROJ string is not accessible through GDAL. The file is
     # in the classic format, which has attributes as plain text.
     assert proj_string in (tmp_path / "with.nc").read_bytes()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Coordinates are written with single precision",
+)
+def test_large_coordinates(tools, tmp_path):
+    """Coordinates of cells are exact far from the origin"""
+    tools.g_region(n=4000001, s=4000000, e=500001, w=500000, t=1, b=0, res3=0.25)
+    tools.r3_mapcalc(expression="small_cells = 1.0")
+    tools.r3_out_netcdf(input="small_cells", output=tmp_path / "file.nc")
+    np.testing.assert_array_equal(
+        read_netcdf(tmp_path / "file.nc")["y"]["values"] - 4000000,
+        [0.875, 0.625, 0.375, 0.125],
+    )
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="Units of x and y are always meters"
+)
+def test_units_in_feet(tmp_path):
+    """Coordinates in a projection with feet are not described as meters"""
+    gs.create_project(tmp_path / "project", epsg=2264)
+    with gs.setup.init(tmp_path / "project", env=os.environ.copy()) as session:
+        require_netcdf(session)
+        tools = Tools(session=session)
+        tools.g_region(**REGION, **RESOLUTION)
+        tools.r3_mapcalc(expression="volume = 1.0")
+        tools.r3_out_netcdf(input="volume", output=tmp_path / "file.nc")
+    content = read_netcdf(tmp_path / "file.nc")
+    # Coordinates are the ones of the project, so they are in feet.
+    assert content["x"]["values"][0] == 25
+    assert content["x"]["unit"] != "meter"
