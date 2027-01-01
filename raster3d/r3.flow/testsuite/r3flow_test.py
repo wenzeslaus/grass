@@ -26,15 +26,15 @@ flowaccum = """
 n=480
 null_cells=0
 cells=480
-min=0
-max=136
-range=136
-mean=9.12708333333333
-mean_of_abs=9.12708333333333
-stddev=15.1014105243977
-variance=228.052599826389
-coeff_var=165.457134254985
-sum=4381
+min=1
+max=141
+range=140
+mean=8.8625
+mean_of_abs=8.8625
+stddev=14.26920671995
+variance=203.610260416667
+coeff_var=161.006563835825
+sum=4254
 """
 
 

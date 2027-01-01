@@ -22,6 +22,7 @@
 
 #include "r3flow_structs.h"
 #include "flowline.h"
+#include "voxel_traversal.h"
 
 static void create_table(struct Map_info *flowline_vec,
                          struct field_info **f_info, dbDriver **driver,
@@ -151,6 +152,7 @@ int main(int argc, char *argv[])
     RASTER3D_Map *flowacc, *sampled;
     struct Integration integration;
     struct Seed seed;
+    struct Voxel_list voxels = {NULL, 0, 0};
     struct Gradient_info gradient_info;
     struct Map_info seed_Map;
     struct line_pnts *seed_points;
@@ -310,6 +312,8 @@ int main(int argc, char *argv[])
         integration.unit = "cell";
         integration.step = 0.25;
     }
+    if (!(integration.step > 0) || !isfinite(integration.step))
+        G_fatal_error(_("Integration step must be a positive number"));
     integration.max_error = atof(error_opt->answer);
     integration.max_step = 5 * integration.step;
     integration.min_step = integration.step / 5;
@@ -438,14 +442,14 @@ int main(int argc, char *argv[])
             if (integration.direction_type == FLOWDIR_UP ||
                 integration.direction_type == FLOWDIR_BOTH) {
                 integration.actual_direction = FLOWDIR_UP;
-                compute_flowline(&region, &seed, &gradient_info, flowacc,
+                compute_flowline(&region, &seed, &gradient_info, &voxels,
                                  sampled, &integration, &fl_map, fl_cats,
                                  fl_points, &cat, if_table, finfo, driver);
             }
             if (integration.direction_type == FLOWDIR_DOWN ||
                 integration.direction_type == FLOWDIR_BOTH) {
                 integration.actual_direction = FLOWDIR_DOWN;
-                compute_flowline(&region, &seed, &gradient_info, flowacc,
+                compute_flowline(&region, &seed, &gradient_info, &voxels,
                                  sampled, &integration, &fl_map, fl_cats,
                                  fl_points, &cat, if_table, finfo, driver);
             }
@@ -484,7 +488,7 @@ int main(int argc, char *argv[])
                             integration.direction_type == FLOWDIR_BOTH) {
                             integration.actual_direction = FLOWDIR_UP;
                             compute_flowline(&region, &seed, &gradient_info,
-                                             flowacc, sampled, &integration,
+                                             &voxels, sampled, &integration,
                                              &fl_map, fl_cats, fl_points, &cat,
                                              if_table, finfo, driver);
                         }
@@ -492,10 +496,12 @@ int main(int argc, char *argv[])
                             integration.direction_type == FLOWDIR_BOTH) {
                             integration.actual_direction = FLOWDIR_DOWN;
                             compute_flowline(&region, &seed, &gradient_info,
-                                             flowacc, sampled, &integration,
+                                             &voxels, sampled, &integration,
                                              &fl_map, fl_cats, fl_points, &cat,
                                              if_table, finfo, driver);
                         }
+                        if (seed.flowaccum)
+                            accumulate_voxels(&region, &voxels, flowacc);
                         seed_count++;
                     }
                 }
@@ -516,6 +522,7 @@ int main(int argc, char *argv[])
 
     if (flowacc_opt->answer)
         Rast3d_close(flowacc);
+    G_free(voxels.indices);
 
     return EXIT_SUCCESS;
 }
