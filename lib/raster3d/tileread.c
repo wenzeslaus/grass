@@ -19,7 +19,7 @@ static int Rast3d_xdrTile2tile(RASTER3D_Map *map, void *tile, int rows,
     }
 
     if (nofNum == map->tileSize) {
-        if (!Rast3d_copy_from_xdr(map->tileSize, tile)) {
+        if (!Rast3d_copy_from_xdr(map, map->tileSize, tile)) {
             Rast3d_error("Rast3d_xdrTile2tile: error in Rast3d_copy_from_xdr");
             return 0;
         }
@@ -33,7 +33,7 @@ static int Rast3d_xdrTile2tile(RASTER3D_Map *map, void *tile, int rows,
     if (xRedundant) {
         for (z = 0; z < depths; z++) {
             for (y = 0; y < rows; y++) {
-                if (!Rast3d_copy_from_xdr(cols, tile)) {
+                if (!Rast3d_copy_from_xdr(map, cols, tile)) {
                     Rast3d_error(
                         "Rast3d_xdrTile2tile: error in Rast3d_copy_from_xdr");
                     return 0;
@@ -56,7 +56,7 @@ static int Rast3d_xdrTile2tile(RASTER3D_Map *map, void *tile, int rows,
 
     if (yRedundant) {
         for (z = 0; z < depths; z++) {
-            if (!Rast3d_copy_from_xdr(map->tileX * rows, tile)) {
+            if (!Rast3d_copy_from_xdr(map, map->tileX * rows, tile)) {
                 Rast3d_error(
                     "Rast3d_xdrTile2tile: error in Rast3d_copy_from_xdr");
                 return 0;
@@ -72,7 +72,7 @@ static int Rast3d_xdrTile2tile(RASTER3D_Map *map, void *tile, int rows,
         return 1;
     }
 
-    if (!Rast3d_copy_from_xdr(map->tileXY * depths, tile)) {
+    if (!Rast3d_copy_from_xdr(map, map->tileXY * depths, tile)) {
         Rast3d_error("Rast3d_xdrTile2tile: error in Rast3d_copy_from_xdr");
         return 0;
     }
@@ -98,7 +98,7 @@ static int Rast3d_readTileUncompressed(RASTER3D_Map *map, int tileIndex,
     nofBytes =
         RASTER3D_MIN(nofBytes, (size_t)map->fileEndPtr - map->index[tileIndex]);
 
-    if ((res = read(map->data_fd, xdr, nofBytes)) < 0 ||
+    if ((res = read(map->data_fd, map->xdr, nofBytes)) < 0 ||
         (size_t)res != nofBytes) {
         Rast3d_error("Rast3d_readTileUncompressed: can't read file");
         return 0;
@@ -113,8 +113,8 @@ static int Rast3d_readTileCompressed(RASTER3D_Map *map, int tileIndex,
                                      int nofNum)
 {
     if (!Rast3d_fpcompress_read_xdr_nums(
-            map->data_fd, xdr, nofNum, map->tileLength[tileIndex],
-            map->precision, tmpCompress, map->type == FCELL_TYPE)) {
+            map->data_fd, map->xdr, nofNum, map->tileLength[tileIndex],
+            map->precision, map->tmpCompress, map->type == FCELL_TYPE)) {
         Rast3d_error("Rast3d_readTileCompressed: error in "
                      "Rast3d_fpcompress_read_xdr_nums");
         return 0;

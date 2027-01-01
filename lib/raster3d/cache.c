@@ -111,7 +111,7 @@ static int cacheWrite_readFun(int tileIndex, void *tileBuf, void *closure)
         Rast3d_error("cacheWrite_readFun: can't position file");
         return 0;
     }
-    if ((res = read(map->cacheFD, xdr, nBytes + sizeof(int))) < 0 ||
+    if ((res = read(map->cacheFD, map->xdr, nBytes + sizeof(int))) < 0 ||
         (size_t)res != nBytes + sizeof(int)) {
         Rast3d_error("cacheWrite_readFun: can't read file");
         return 0;
@@ -121,13 +121,13 @@ static int cacheWrite_readFun(int tileIndex, void *tileBuf, void *closure)
         Rast3d_error("cacheWrite_readFun: can't position file");
         return 0;
     }
-    if ((res = write(map->cacheFD, xdr, nBytes + sizeof(int))) < 0 ||
+    if ((res = write(map->cacheFD, map->xdr, nBytes + sizeof(int))) < 0 ||
         (size_t)res != nBytes + sizeof(int)) {
         Rast3d_error("cacheWrite_readFun: can't write file");
         return 0;
     }
 
-    index = *((int *)((unsigned char *)xdr + nBytes));
+    index = *((int *)((unsigned char *)map->xdr + nBytes));
     map->index[index] = -pos - 2;
 
     map->cachePosLast--;

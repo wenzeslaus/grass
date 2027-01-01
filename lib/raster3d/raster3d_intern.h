@@ -36,15 +36,6 @@
 
 /*---------------------------------------------------------------------------*/
 
-/* global arrays */
-
-extern void *tmpCompress;     /* compression support array */
-extern int tmpCompressLength; /* in bytes */
-extern void *xdr;             /* xdr support array */
-extern int xdrLength;         /* in bytes */
-
-/*---------------------------------------------------------------------------*/
-
 /* global variables */
 
 extern int g3d_version; /* RASTER3D_MAP_VERSION */
