@@ -19,8 +19,10 @@ in the netCDF file. You can use <em>t.rast.to.rast3</em> to convert a
 space time raster dataset into a 3D raster map representing a space time voxel
 cube, then export the raster time series as netCDF file.
 <p>
-Spatial coordinates are exported as cell centered coordinates. The projection can be optionally stored
-in the metadata as <em>crs</em> attributes .
+Spatial coordinates are exported as cell centered coordinates.
+The unit of the x and y coordinates is the unit of the project.
+The projection can be optionally stored
+in the metadata as <em>crs</em> attributes.
 The netCDF projection metadata storage follows the spatial_ref GDAL/netCDF suggestion
 <a href="https://gdal.org/en/stable/drivers/raster/netcdf.html">here</a>
 and the netCDF CF 1.6 convention
@@ -102,17 +104,17 @@ dimensions:
         latitude = 18 ;
         z = 5 ;
 variables:
-        float longitude(longitude) ;
+        double longitude(longitude) ;
                 longitude:units = "degrees_east" ;
                 longitude:long_name = "Longitude values" ;
                 longitude:standard_name = "longitude" ;
                 longitude:axis = "X" ;
-        float latitude(latitude) ;
+        double latitude(latitude) ;
                 latitude:units = "degrees_north" ;
                 latitude:long_name = "Latitude values" ;
                 latitude:standard_name = "latitude" ;
                 latitude:axis = "Y" ;
-        float z(z) ;
+        double z(z) ;
                 z:units = "meter" ;
                 z:long_name = "z coordinate of projection" ;
                 z:standard_name = "projection_z_coordinate" ;
@@ -154,17 +156,17 @@ variables:
                 crs:crs_wkt = "GEOGCS[\"wgs84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS_1984\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]" ;
                 crs:spatial_ref = "GEOGCS[\"wgs84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS_1984\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]" ;
                 crs:crs_proj4 = " +proj=longlat +no_defs +a=6378137 +rf=298.257223563 +towgs84=0.000,0.000,0.000" ;
-        float longitude(longitude) ;
+        double longitude(longitude) ;
                 longitude:units = "degrees_east" ;
                 longitude:long_name = "Longitude values" ;
                 longitude:standard_name = "longitude" ;
                 longitude:axis = "X" ;
-        float latitude(latitude) ;
+        double latitude(latitude) ;
                 latitude:units = "degrees_north" ;
                 latitude:long_name = "Latitude values" ;
                 latitude:standard_name = "latitude" ;
                 latitude:axis = "Y" ;
-        float z(z) ;
+        double z(z) ;
                 z:units = "meter" ;
                 z:long_name = "z coordinate of projection" ;
                 z:standard_name = "projection_z_coordinate" ;
@@ -211,12 +213,12 @@ variables:
                 crs:crs_wkt = "GEOGCS[\"wgs84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS_1984\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]" ;
                 crs:spatial_ref = "GEOGCS[\"wgs84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS_1984\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]" ;
                 crs:crs_proj4 = " +proj=longlat +no_defs +a=6378137 +rf=298.257223563 +towgs84=0.000,0.000,0.000" ;
-        float longitude(longitude) ;
+        double longitude(longitude) ;
                 longitude:units = "degrees_east" ;
                 longitude:long_name = "Longitude values" ;
                 longitude:standard_name = "longitude" ;
                 longitude:axis = "X" ;
-        float latitude(latitude) ;
+        double latitude(latitude) ;
                 latitude:units = "degrees_north" ;
                 latitude:long_name = "Latitude values" ;
                 latitude:standard_name = "latitude" ;

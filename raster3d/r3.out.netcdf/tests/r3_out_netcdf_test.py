@@ -127,7 +127,8 @@ def test_coordinates(tools, volume, tmp_path):
         np.testing.assert_array_equal(content[name]["values"], values)
         assert content[name]["axis"] == axis
         assert content[name]["standard_name"] == f"projection_{name}_coordinate"
-    assert content["z"]["unit"] == "meter"
+    for name in ("x", "y", "z"):
+        assert content[name]["unit"] == "meter"
 
 
 def test_region(tools, volume, tmp_path):
@@ -220,10 +221,9 @@ def test_time(request, tools, volume, tmp_path, timestamp, unit, calendar):
             b"+proj=lcc",
         ),
         (
-            # Units of the axes are not compared for feet.
             2264,
             ["x", "y"],
-            None,
+            ["US_survey_foot", "US_survey_foot"],
             "Lambert_Conformal_Conic_2SP",
             b"+to_meter=0.3048006",
         ),
@@ -244,8 +244,7 @@ def test_projection(tmp_path, epsg, names, units, method, proj_string):
     content = read_netcdf(tmp_path / "with.nc")
     assert content["volume"]["dimensions"] == ["z", *reversed(names)]
     assert content["volume"]["crs"].GetAttrValue("PROJECTION") == method
-    if units:
-        assert [content[name]["unit"] for name in names] == units
+    assert [content[name]["unit"] for name in names] == units
     np.testing.assert_array_equal(content[names[0]]["values"], np.arange(25, 90, 10))
     np.testing.assert_array_equal(content[names[1]]["values"], np.arange(35, -10, -10))
     # The attribute with the PROJ string is not accessible through GDAL. The file is
@@ -253,28 +252,50 @@ def test_projection(tmp_path, epsg, names, units, method, proj_string):
     assert proj_string in (tmp_path / "with.nc").read_bytes()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Coordinates are written with single precision",
-)
 def test_large_coordinates(tools, tmp_path):
     """Coordinates of cells are exact far from the origin"""
-    tools.g_region(n=4000001, s=4000000, e=500001, w=500000, t=1, b=0, res3=0.25)
+    tools.g_region(
+        n=4000001, s=4000000, e=3000001, w=3000000, t=2000001, b=2000000, res3=0.125
+    )
     tools.r3_mapcalc(expression="small_cells = 1.0")
     tools.r3_out_netcdf(input="small_cells", output=tmp_path / "file.nc")
-    np.testing.assert_array_equal(
-        read_netcdf(tmp_path / "file.nc")["y"]["values"] - 4000000,
-        [0.875, 0.625, 0.375, 0.125],
-    )
+    content = read_netcdf(tmp_path / "file.nc")
+    centers = np.arange(0.0625, 1, 0.125)
+    np.testing.assert_array_equal(content["x"]["values"], 3000000 + centers)
+    np.testing.assert_array_equal(content["y"]["values"], 4000000 + centers[::-1])
+    np.testing.assert_array_equal(content["z"]["values"], 2000000 + centers)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="Units of x and y are always meters"
+def test_latitude_longitude_coordinates(tmp_path):
+    """Coordinates in degrees have double precision"""
+    gs.create_project(tmp_path / "project", epsg=4326)
+    with gs.setup.init(tmp_path / "project", env=os.environ.copy()) as session:
+        require_netcdf(session)
+        tools = Tools(session=session)
+        tools.g_region(n=45.3, s=45, e=-120, w=-120.3, t=1, b=0, res3=0.1, tbres=1)
+        tools.r3_mapcalc(expression="volume = 1.0")
+        tools.r3_out_netcdf(input="volume", output=tmp_path / "file.nc")
+    content = read_netcdf(tmp_path / "file.nc")
+    for name, values in (
+        ("longitude", [-120.25, -120.15, -120.05]),
+        ("latitude", [45.25, 45.15, 45.05]),
+    ):
+        np.testing.assert_allclose(content[name]["values"], values, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("crs", "unit"),
+    [
+        ({"epsg": 2222}, "foot"),
+        ({"epsg": 2264}, "US_survey_foot"),
+        ({"proj4": "+proj=utm +zone=17 +datum=WGS84 +units=km"}, "kilometer"),
+        # Gold Coast foot, which has no name in UDUNITS
+        ({"epsg": 2136}, "0.304799710181509 meter"),
+    ],
 )
-def test_units_in_feet(tmp_path):
-    """Coordinates in a projection with feet are not described as meters"""
-    gs.create_project(tmp_path / "project", epsg=2264)
+def test_units(tmp_path, crs, unit):
+    """Units of x and y are the ones of the project"""
+    gs.create_project(tmp_path / "project", **crs)
     with gs.setup.init(tmp_path / "project", env=os.environ.copy()) as session:
         require_netcdf(session)
         tools = Tools(session=session)
@@ -282,6 +303,7 @@ def test_units_in_feet(tmp_path):
         tools.r3_mapcalc(expression="volume = 1.0")
         tools.r3_out_netcdf(input="volume", output=tmp_path / "file.nc")
     content = read_netcdf(tmp_path / "file.nc")
-    # Coordinates are the ones of the project, so they are in feet.
-    assert content["x"]["values"][0] == 25
-    assert content["x"]["unit"] != "meter"
+    assert content["x"]["unit"] == unit
+    assert content["y"]["unit"] == unit
+    # The unit of z comes from the vertical unit of the map, which is not set.
+    assert content["z"]["unit"] == "meter"
