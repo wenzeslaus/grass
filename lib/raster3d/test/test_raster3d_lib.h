@@ -27,5 +27,6 @@ int unit_test_coordinate_transform(void);
 int unit_test_put_get_value(void);
 int unit_test_put_get_value_large_file(int, int, int, int);
 int unit_test_threads(void);
+int unit_test_write_tiles(void);
 
 #endif
