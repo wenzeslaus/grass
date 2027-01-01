@@ -45,6 +45,7 @@ typedef struct expr_data_bind {
     const char *var;
     struct expression *val;
     int fd;
+    void **block; /* rows of a block for each thread */
 } expr_data_bind;
 
 typedef struct expression {

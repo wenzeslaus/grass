@@ -44,7 +44,11 @@ extern void describe_maps(FILE *, expr_list *);
 
 /* map.c/map3.c */
 
+extern int disable_omp_on_mask(int threads);
+
 extern void setup_region(void);
+extern void setup_blocks(expression **map_list, int num_maps, int *block_rows,
+                         int *block_depths);
 
 extern int map_type(const char *name, int mod);
 
@@ -60,7 +64,7 @@ extern void list_maps(FILE *, const char *);
 
 extern int check_output_map(const char *name);
 extern int open_output_map(const char *name, int res_type);
-extern void put_map_row(int fd, void *buf, int res_type);
+extern void put_map_row(int fd, void *buf, int res_type, int depth, int row);
 extern void close_output_map(int fd);
 extern void unopen_output_map(int fd);
 

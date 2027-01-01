@@ -66,6 +66,11 @@ int f_y(int argc, const int *argt, void **args)
 
 int f_z(int argc, const int *argt, void **args)
 {
+    int tid = 0;
+#if defined(_OPENMP)
+    tid = omp_get_thread_num();
+#endif
+
     RASTER3D_Region *window = &current_region3;
     DCELL *res = args[0];
     DCELL z;
@@ -77,7 +82,7 @@ int f_z(int argc, const int *argt, void **args)
     if (argt[0] != DCELL_TYPE)
         return E_RES_TYPE;
 
-    z = window->bottom + ((current_depth) + 0.5) * window->tb_res;
+    z = window->bottom + (current_depth[tid] + 0.5) * window->tb_res;
 
     for (i = 0; i < columns; i++)
         res[i] = z;

@@ -9,7 +9,7 @@ extern long seeded;
 extern int rand_calls;
 extern int region_approach;
 
-extern int current_depth;
+extern int *current_depth;
 extern int *current_row;
 extern int depths, rows;
 

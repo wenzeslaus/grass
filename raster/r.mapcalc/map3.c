@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -37,6 +38,15 @@ void setup_region(void)
 
 /****************************************************************************/
 
+/* The library turns the mask off for the maps which are opened here, so the
+ * threads do not read the mask, which is one open map for all of them. */
+int disable_omp_on_mask(int threads)
+{
+    return threads;
+}
+
+/****************************************************************************/
+
 typedef struct map {
     const char *name;
     const char *mapset;
@@ -48,6 +58,12 @@ typedef struct map {
     struct Categories cats;
     struct Colors colors;
     BTREE btree;
+    int cache_code;
+    int thread_num;
+    /* Values of one row, allocated for the modifiers which need them */
+    DCELL *values;
+    CELL *cells;
+    unsigned char *red, *grn, *blu, *set;
 } map;
 
 /****************************************************************************/
@@ -60,106 +76,184 @@ static void **omaps;
 static int num_omaps;
 static int max_omaps;
 
-static unsigned char *red, *grn, *blu;
-static unsigned char *set;
-
 static int min_row = INT_MAX;
 static int max_row = -INT_MAX;
 static int min_col = INT_MAX;
 static int max_col = -INT_MAX;
 
+/* Blocks of rows which the threads compute */
+static struct {
+    int rows, depths;
+    /* Offsets in the neighborhood modifiers of all maps */
+    int min_row, max_row, min_depth, max_depth;
+} blocks = {1, 1, 0, 0, 0, 0};
+
 /****************************************************************************/
 
-static void read_row(void *handle, char *buf, int type, int depth, int row)
+static int count_threads(void)
+{
+#if defined(_OPENMP)
+    return omp_get_max_threads();
+#else
+    return 1;
+#endif
+}
+
+/* Get the region and the size of the tiles of a map. */
+static void get_tiles(const char *name, const char *mapset,
+                      RASTER3D_Region *region, int *tile_rows, int *tile_depths)
+{
+    int tile_cols;
+    RASTER3D_Map *handle =
+        Rast3d_open_cell_old(name, mapset, &current_region3,
+                             RASTER3D_TILE_SAME_AS_FILE, RASTER3D_NO_CACHE);
+
+    if (!handle)
+        G_fatal_error(_("Unable to open raster map <%s>"), name);
+
+    Rast3d_get_region_struct_map(handle, region);
+    Rast3d_get_tile_dimensions_map(handle, &tile_cols, tile_rows, tile_depths);
+    Rast3d_close(handle);
+}
+
+/* Set the size of the blocks.
+ *
+ * One thread computes one row at a time. With more threads, a block has the
+ * size of a tile of the first map in rows and depths, so that threads rarely
+ * read the same tile. When the cells of the region are larger than the
+ * cells of the map, the block has fewer rows and depths. */
+void setup_blocks(expression **map_list, int num_maps, int *block_rows,
+                  int *block_depths)
 {
     int i;
+    int tile_cols;
+    const char *mapset = NULL;
 
-    switch (type) {
-    case CELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
+    if (count_threads() > 1) {
+        Rast3d_get_tile_dimension(&tile_cols, &blocks.rows, &blocks.depths);
+        if (num_maps > 0)
+            mapset = G_find_raster3d(map_list[0]->data.map.name, "");
+        if (mapset) {
+            RASTER3D_Region region;
 
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, DCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, DCELL_TYPE))
-                SET_NULL_C(&((CELL *)buf)[i]);
-            else
-                ((CELL *)buf)[i] = (CELL)x;
+            get_tiles(map_list[0]->data.map.name, mapset, &region, &blocks.rows,
+                      &blocks.depths);
+            if (region.ns_res < current_region3.ns_res)
+                blocks.rows =
+                    ceil(blocks.rows * region.ns_res / current_region3.ns_res);
+            if (region.tb_res < current_region3.tb_res)
+                blocks.depths = ceil(blocks.depths * region.tb_res /
+                                     current_region3.tb_res);
         }
-        break;
-    case FCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            float x;
+        blocks.rows = MIN(blocks.rows, rows);
+        blocks.depths = MIN(blocks.depths, depths);
+        for (i = 0; i < num_maps; i++) {
+            const expr_data_map *m = &map_list[i]->data.map;
 
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, FCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, FCELL_TYPE))
-                SET_NULL_F(&((FCELL *)buf)[i]);
-            else
-                ((FCELL *)buf)[i] = x;
+            blocks.min_row = MIN(blocks.min_row, m->row);
+            blocks.max_row = MAX(blocks.max_row, m->row);
+            blocks.min_depth = MIN(blocks.min_depth, m->depth);
+            blocks.max_depth = MAX(blocks.max_depth, m->depth);
         }
-        break;
-    case DCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
+    }
+    *block_rows = blocks.rows;
+    *block_depths = blocks.depths;
+}
 
-            Rast3d_get_value(handle, i, row, depth, (char *)&x, DCELL_TYPE);
-            if (Rast3d_is_null_value_num(&x, DCELL_TYPE))
-                SET_NULL_D(&((DCELL *)buf)[i]);
-            else
-                ((DCELL *)buf)[i] = x;
-        }
-        break;
+/* Get the largest number of tiles which a block needs along one axis.
+ *
+ * Cell i of the region is at origin + (i + 0.5) * step in cells of the map. */
+static int count_tiles(int cells, int block, int min_offset, int max_offset,
+                       double origin, double step, int map_cells, int tile)
+{
+    int start;
+    int count = 1;
+
+    for (start = 0; start < cells; start += block) {
+        int first = MAX(start + min_offset, 0);
+        int last = MIN(start + block + max_offset, cells) - 1;
+        double first_cell = MAX(origin + (first + 0.5) * step, 0);
+        double last_cell = MIN(origin + (last + 0.5) * step, map_cells - 1);
+
+        if (first_cell <= last_cell)
+            count =
+                MAX(count, (int)last_cell / tile - (int)first_cell / tile + 1);
+    }
+    return count;
+}
+
+/* Get the size of the tile cache of an input map.
+ *
+ * With more threads, each of them has its own cache, which holds only the tiles
+ * for one block. */
+static int get_cache_code(const char *name, const char *mapset)
+{
+    RASTER3D_Region region;
+    const RASTER3D_Region *window = &current_region3;
+    int tile_rows, tile_depths, count;
+
+    if (count_threads() == 1)
+        return RASTER3D_USE_CACHE_DEFAULT;
+
+    get_tiles(name, mapset, &region, &tile_rows, &tile_depths);
+    count = count_tiles(rows, blocks.rows, blocks.min_row, blocks.max_row,
+                        (region.north - window->north) / region.ns_res,
+                        window->ns_res / region.ns_res, region.rows, tile_rows);
+    count *=
+        count_tiles(depths, blocks.depths, blocks.min_depth, blocks.max_depth,
+                    (window->bottom - region.bottom) / region.tb_res,
+                    window->tb_res / region.tb_res, region.depths, tile_depths);
+    /* A block covers all columns, so the cache holds this number of rows of
+     * tiles. */
+    return Rast3d_cache_size_encode(RASTER3D_USE_CACHE_X, count);
+}
+
+/****************************************************************************/
+
+static void read_row(map *m, void *buf, int type, int depth, int row)
+{
+    int i;
+    CELL *cells = buf;
+
+    if (type != CELL_TYPE) {
+        Rast3d_get_block_window(m->handle, 0, row, depth, columns, 1, 1, buf,
+                                type);
+        return;
+    }
+
+    /* 3D raster maps store integers as double */
+    Rast3d_get_block_window(m->handle, 0, row, depth, columns, 1, 1, m->values,
+                            DCELL_TYPE);
+    for (i = 0; i < columns; i++) {
+        if (IS_NULL_D(&m->values[i]))
+            SET_NULL_C(&cells[i]);
+        else
+            cells[i] = (CELL)m->values[i];
     }
 }
 
 static void write_row(void *handle, const char *buf, int type, int depth,
                       int row)
 {
+    static DCELL *row_buffer;
     int i;
+    const void *values = buf;
 
-    switch (type) {
-    case CELL_TYPE:
+    if (type == CELL_TYPE) {
+        if (!row_buffer)
+            row_buffer = G_malloc(columns * sizeof(DCELL));
         for (i = 0; i < columns; i++) {
-            double x;
-
             if (IS_NULL_C(&((CELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, DCELL_TYPE);
+                SET_NULL_D(&row_buffer[i]);
             else
-                x = ((CELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 DCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
+                row_buffer[i] = ((CELL *)buf)[i];
         }
-        break;
-    case FCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            float x;
-
-            if (IS_NULL_F(&((FCELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, FCELL_TYPE);
-            else
-                x = ((FCELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 FCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
-        }
-        break;
-    case DCELL_TYPE:
-        for (i = 0; i < columns; i++) {
-            double x;
-
-            if (IS_NULL_D(&((DCELL *)buf)[i]))
-                Rast3d_set_null_value(&x, 1, DCELL_TYPE);
-            else
-                x = ((DCELL *)buf)[i];
-
-            if (Rast3d_put_value(handle, i, row, depth, (char *)&x,
-                                 DCELL_TYPE) < 0)
-                G_fatal_error(_("Error writing data"));
-        }
-        break;
+        values = row_buffer;
+        type = DCELL_TYPE;
     }
+
+    if (!Rast3d_put_row(handle, row, depth, values, type))
+        G_fatal_error(_("Error writing data"));
 }
 
 /****************************************************************************/
@@ -169,21 +263,23 @@ static int compare_ints(const void *a, const void *b)
     return *(const int *)a - *(const int *)b;
 }
 
+static void allocate_values(map *m)
+{
+    if (!m->values)
+        m->values = G_malloc(columns * sizeof(DCELL));
+}
+
 static void init_colors(map *m)
 {
-    if (!red)
-        red = G_malloc(columns);
-    if (!grn)
-        grn = G_malloc(columns);
-    if (!blu)
-        blu = G_malloc(columns);
-    if (!set)
-        set = G_malloc(columns);
-
     if (Rast3d_read_colors((char *)m->name, (char *)m->mapset, &m->colors) < 0)
         G_fatal_error(_("Unable to read color file for raster map <%s@%s>"),
                       m->name, m->mapset);
 
+    allocate_values(m);
+    m->red = G_malloc(columns);
+    m->grn = G_malloc(columns);
+    m->blu = G_malloc(columns);
+    m->set = G_malloc(columns);
     m->have_colors = 1;
 }
 
@@ -197,15 +293,21 @@ static void init_cats(map *m)
         G_fatal_error(_("Unable to create btree for raster map <%s@%s>"),
                       m->name, m->mapset);
 
+    allocate_values(m);
+    m->cells = G_malloc(columns * sizeof(CELL));
     m->have_cats = 1;
 }
 
 static void translate_from_colors(map *m, DCELL *rast, CELL *cell, int ncols,
                                   int mod)
 {
+    const unsigned char *red = m->red;
+    const unsigned char *grn = m->grn;
+    const unsigned char *blu = m->blu;
     int i;
 
-    Rast_lookup_d_colors(rast, red, grn, blu, set, ncols, &m->colors);
+    Rast_lookup_d_colors(rast, m->red, m->grn, m->blu, m->set, ncols,
+                         &m->colors);
 
     switch (mod) {
     case 'r':
@@ -358,7 +460,7 @@ static void read_map(map *m, void *buf, int res_type, int depth, int row,
         return;
     }
 
-    read_row(m->handle, buf, res_type, depth, row);
+    read_row(m, buf, res_type, depth, row);
 
     if (col)
         column_shift(buf, res_type, col);
@@ -376,13 +478,21 @@ static void close_map(map *m)
     if (m->have_cats) {
         btree_free(&m->btree);
         Rast_free_cats(&m->cats);
+        G_free(m->cells);
         m->have_cats = 0;
     }
 
     if (m->have_colors) {
         Rast_free_colors(&m->colors);
+        G_free(m->red);
+        G_free(m->grn);
+        G_free(m->blu);
+        G_free(m->set);
         m->have_colors = 0;
     }
+
+    G_free(m->values);
+    m->values = NULL;
 }
 
 /****************************************************************************/
@@ -428,14 +538,14 @@ int map_type(const char *name, int mod)
     }
 }
 
-int open_map(const char *name, int mod, int row, int col,
-             int thread_num G_UNUSED)
+int open_map(const char *name, int mod, int row, int col, int thread_num)
 {
     int i;
     const char *mapset;
     char *tmpname;
     int use_cats = 0;
     int use_colors = 0;
+    int cache_code = 0; /* 0 until a thread has opened the map */
     map *m;
 
     if (row < min_row)
@@ -479,6 +589,11 @@ int open_map(const char *name, int mod, int row, int col,
         if (strcmp(m->name, name) != 0 || strcmp(m->mapset, mapset) != 0)
             continue;
 
+        /* Each thread reads the map from its own open map. */
+        cache_code = m->cache_code;
+        if (m->thread_num != thread_num)
+            continue;
+
         if (row < m->min_row)
             m->min_row = row;
         if (row > m->max_row)
@@ -506,6 +621,9 @@ int open_map(const char *name, int mod, int row, int col,
     m->have_colors = 0;
     m->min_row = row;
     m->max_row = row;
+    m->cache_code = cache_code ? cache_code : get_cache_code(name, mapset);
+    m->thread_num = thread_num;
+    m->values = NULL;
 
     if (use_cats)
         init_cats(m);
@@ -514,7 +632,7 @@ int open_map(const char *name, int mod, int row, int col,
 
     m->handle =
         Rast3d_open_cell_old((char *)name, (char *)mapset, &current_region3,
-                             DCELL_TYPE, RASTER3D_USE_CACHE_DEFAULT);
+                             DCELL_TYPE, m->cache_code);
 
     if (!m->handle)
         G_fatal_error(_("Unable to open raster map <%s>"), name);
@@ -527,8 +645,8 @@ void setup_maps(void)
     int i;
 
     /* We need to reduce the number of worker threads to one, to
-     * avoid that several threads access a single map for reading
-     * at the same time. The raster3d library is not thread safe.
+     * avoid that several threads access a single open map for reading
+     * at the same time, which is not safe in the raster3d library.
      * */
     putenv("WORKERS=0");
 
@@ -539,8 +657,6 @@ void setup_maps(void)
 void get_map_row(int idx, int mod, int depth, int row, int col, void *buf,
                  int res_type)
 {
-    static CELL *ibuf;
-    static DCELL *fbuf;
     map *m = &maps[idx];
 
     switch (mod) {
@@ -548,10 +664,8 @@ void get_map_row(int idx, int mod, int depth, int row, int col, void *buf,
         read_map(m, buf, res_type, depth, row, col);
         break;
     case '@':
-        if (!ibuf)
-            ibuf = G_malloc(columns * sizeof(CELL));
-        read_map(m, ibuf, CELL_TYPE, depth, row, col);
-        translate_from_cats(m, ibuf, buf, columns);
+        read_map(m, m->cells, CELL_TYPE, depth, row, col);
+        translate_from_cats(m, m->cells, buf, columns);
         break;
     case 'r':
     case 'g':
@@ -559,10 +673,8 @@ void get_map_row(int idx, int mod, int depth, int row, int col, void *buf,
     case '#':
     case 'y':
     case 'i':
-        if (!fbuf)
-            fbuf = G_malloc(columns * sizeof(DCELL));
-        read_map(m, fbuf, DCELL_TYPE, depth, row, col);
-        translate_from_colors(m, fbuf, buf, columns, mod);
+        read_map(m, m->values, DCELL_TYPE, depth, row, col);
+        translate_from_colors(m, m->values, buf, columns, mod);
         break;
     default:
         G_fatal_error(_("Invalid map modifier: '%c'"), mod);
@@ -587,6 +699,8 @@ void list_maps(FILE *fp, const char *sep)
     for (i = 0; i < num_maps; i++) {
         const struct map *m = &maps[i];
 
+        if (m->thread_num != 0)
+            continue;
         fprintf(fp, "%s%s@%s", i ? sep : "", m->name, m->mapset);
     }
 }
@@ -621,15 +735,9 @@ int open_output_map(const char *name, int res_type)
     return num_omaps++;
 }
 
-void put_map_row(int fd, void *buf, int res_type)
+void put_map_row(int fd, void *buf, int res_type, int depth, int row)
 {
-    void *handle = omaps[fd];
-    int tid = 0;
-#if defined(_OPENMP)
-    tid = omp_get_thread_num();
-#endif
-
-    write_row(handle, buf, res_type, current_depth, current_row[tid]);
+    write_row(omaps[fd], buf, res_type, depth, row);
 }
 
 void close_output_map(int fd)

@@ -33,6 +33,7 @@ int main(int argc, char *argv[])
     RASTER3D_Region region;
     unsigned int rows, cols, depths;
     unsigned int x, y, z;
+    void *row_buffer;
 
     struct Option *inputfile, *steps;
     struct Flag *equal, *counts_only;
@@ -99,6 +100,7 @@ int main(int argc, char *argv[])
         Rast3d_fatal_error(_("Unable to open 3D raster map <%s>"), infile);
 
     map_type = Rast3d_tile_type_map(map);
+    row_buffer = G_malloc((size_t)cols * Rast3d_length(map_type));
 
     /* calculate statistics for groups of equal values */
     if ((equal->answer)) {
@@ -109,9 +111,11 @@ int main(int argc, char *argv[])
         for (z = 0; z < depths; z++) {
             G_percent(z, depths - 1, 2);
             for (y = 0; y < rows; y++) {
+                Rast3d_get_block_window(map, 0, y, z, cols, 1, 1, row_buffer,
+                                        map_type);
                 for (x = 0; x < cols; x++) {
                     if (map_type == FCELL_TYPE) {
-                        Rast3d_get_value(map, x, y, z, &val_f, map_type);
+                        val_f = ((FCELL *)row_buffer)[x];
                         if (!Rast3d_is_null_value_num(&val_f, map_type)) {
                             /*the first entry */
                             if (eqvals == NULL)
@@ -124,7 +128,7 @@ int main(int argc, char *argv[])
                         }
                     }
                     else if (map_type == DCELL_TYPE) {
-                        Rast3d_get_value(map, x, y, z, &val_d, map_type);
+                        val_d = ((DCELL *)row_buffer)[x];
                         if (!Rast3d_is_null_value_num(&val_d, map_type)) {
                             /*the first entry */
                             if (eqvals == NULL)
@@ -166,16 +170,18 @@ int main(int argc, char *argv[])
         for (z = 0; z < depths; z++) {
             G_percent(z, depths - 1, 2);
             for (y = 0; y < rows; y++) {
+                Rast3d_get_block_window(map, 0, y, z, cols, 1, 1, row_buffer,
+                                        map_type);
                 for (x = 0; x < cols; x++) {
                     if (map_type == FCELL_TYPE) {
-                        Rast3d_get_value(map, x, y, z, &val_f, map_type);
+                        val_f = ((FCELL *)row_buffer)[x];
                         if (!Rast3d_is_null_value_num(&val_f, map_type)) {
                             check_range_value(stats, (double)val_f);
                             n++;
                         }
                     }
                     else if (map_type == DCELL_TYPE) {
-                        Rast3d_get_value(map, x, y, z, &val_d, map_type);
+                        val_d = ((DCELL *)row_buffer)[x];
                         if (!Rast3d_is_null_value_num(&val_d, map_type)) {
                             check_range_value(stats, val_d);
                             n++;
@@ -187,6 +193,8 @@ int main(int argc, char *argv[])
         /* compute the number of null values */
         stats->null->count = rows * cols * depths - n;
     }
+
+    G_free(row_buffer);
 
     if (stats) {
         /* Compute the volume and percentage */

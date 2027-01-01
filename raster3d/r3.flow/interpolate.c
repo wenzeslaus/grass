@@ -127,6 +127,28 @@ static void get_relative_coords_for_interp(RASTER3D_Region *region,
 }
 
 /*!
+   \brief Gets value of a cell of the current region.
+
+   \param region pointer to current 3D region
+   \param map 3D raster map
+   \param x,y,z indices of the cell in the current region
+
+   \return value resampled to the region, null for a cell out of region
+ */
+static double get_cell_value(const RASTER3D_Region *region, RASTER3D_Map *map,
+                             int x, int y, int z)
+{
+    double value;
+
+    if (x < 0 || y < 0 || z < 0 || x >= region->cols || y >= region->rows ||
+        z >= region->depths) {
+        Rast_set_d_null_value(&value, 1);
+        return value;
+    }
+    return Rast3d_get_double(map, x, y, z);
+}
+
+/*!
    \brief Interpolates velocity at a given point.
 
    \param region pointer to current 3D region
@@ -148,7 +170,6 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     double interpolated[3];
     int x[8], y[8], z[8];
     double rel_x, rel_y, rel_z;
-    int type;
 
     /* check if we are out of region, any array should work */
     if (!Rast3d_is_valid_location(region, north, east, top))
@@ -157,11 +178,9 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     find_nearest_voxels(region, north, east, top, x, y, z);
     /* get values of the nearest cells */
     for (i = 0; i < 3; i++) {
-        type = Rast3d_tile_type_map(map[i]);
         for (j = 0; j < 8; j++) {
-
-            Rast3d_get_value_region(map[i], x[j], y[j], z[j], &value, type);
-            if (Rast_is_null_value(&value, type))
+            value = get_cell_value(region, map[i], x[j], y[j], z[j]);
+            if (Rast_is_d_null_value(&value))
                 values[i * 8 + j] = 0;
             else
                 values[i * 8 + j] = value;
@@ -292,8 +311,8 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
         }
 
         /* get the 4x4x4 block of the array */
-        Rast3d_get_block(gradient_info->scalar_map, minx, miny, minz, 4, 4, 4,
-                         array.array, DCELL_TYPE);
+        Rast3d_get_block_window(gradient_info->scalar_map, minx, miny, minz, 4,
+                                4, 4, array.array, DCELL_TYPE);
         Rast3d_gradient_double(&array, step, &grad_x, &grad_y, &grad_z);
         grad_xyz[0] = &grad_x;
         grad_xyz[1] = &grad_y;

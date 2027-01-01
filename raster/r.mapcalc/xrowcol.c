@@ -59,8 +59,13 @@ int f_row(int argc, const int *argt, void **args)
 
 int f_depth(int argc, const int *argt, void **args)
 {
+    int tid = 0;
+#if defined(_OPENMP)
+    tid = omp_get_thread_num();
+#endif
+
     CELL *res = args[0];
-    int depth = current_depth + 1;
+    int depth = current_depth[tid] + 1;
     int i;
 
     if (argc > 0)

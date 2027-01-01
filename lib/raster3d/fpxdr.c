@@ -60,91 +60,87 @@ void Rast3d_set_xdr_null_float(float *f)
 
 /*---------------------------------------------------------------------------*/
 
-static size_t xdr_off;
-
+/*!
+ * \brief Allocate the buffer of the map for a tile in the file
+ *
+ * This is called once when the map is opened. Rast3d_close() frees the buffer.
+ *
+ * \param map map which is being opened
+ * \param misuseBytes number of additional bytes, so that the buffer can be
+ *        used for other purposes, too
+ * \return 1 on success, 0 on failure
+ */
 int Rast3d_init_fp_xdr(RASTER3D_Map *map, int misuseBytes)
-/* nof addtl bytes allocated for the xdr array so that */
-/* the array can also be (mis)used for other purposes */
 {
-    if (xdr == NULL) {
-        xdrLength = map->tileSize * RASTER3D_MAX(map->numLengthExtern,
-                                                 map->numLengthIntern) +
-                    misuseBytes;
-        xdr = Rast3d_malloc(xdrLength);
-        if (xdr == NULL) {
-            Rast3d_error("Rast3d_init_fp_xdr: error in Rast3d_malloc");
-            return 0;
-        }
-    }
-    else if (map->tileSize *
-                     RASTER3D_MAX(map->numLengthExtern, map->numLengthIntern) +
-                 misuseBytes >
-             xdrLength) {
-        xdrLength = map->tileSize * RASTER3D_MAX(map->numLengthExtern,
-                                                 map->numLengthIntern) +
-                    misuseBytes;
-        xdr = Rast3d_realloc(xdr, xdrLength);
-        if (xdr == NULL) {
-            Rast3d_error("Rast3d_init_fp_xdr: error in Rast3d_realloc");
-            return 0;
-        }
+    map->xdrLength = map->tileSize * RASTER3D_MAX(map->numLengthExtern,
+                                                  map->numLengthIntern) +
+                     misuseBytes;
+    map->xdr = Rast3d_malloc(map->xdrLength);
+    if (map->xdr == NULL) {
+        Rast3d_error("Rast3d_init_fp_xdr: error in Rast3d_malloc");
+        return 0;
     }
 
     return 1;
 }
 
 /*---------------------------------------------------------------------------*/
-
-static void *xdrTmp;
-static int dstType, srcType, type, externLength, eltLength, isFloat, useXdr;
-static double tmpValue, *tmp;
 
 int Rast3d_init_copy_to_xdr(RASTER3D_Map *map, int sType)
 {
-    xdrTmp = xdr;
-    useXdr = map->useXdr;
-    srcType = sType;
-
-    if (map->useXdr == RASTER3D_USE_XDR)
-        xdr_off = 0;
-
-    type = map->type;
-    isFloat = (type == FCELL_TYPE);
-    externLength = Rast3d_extern_length(type);
-    eltLength = Rast3d_length(srcType);
-    tmp = &tmpValue;
+    map->xdrOffset = 0;
+    map->xdrTileType = sType;
 
     return 1;
 }
 
 /*---------------------------------------------------------------------------*/
 
-static int xdr_put(const void *src)
+static int xdr_put(RASTER3D_Map *map, const void *src)
 {
-    if (isFloat) {
-        if (xdr_off + RASTER3D_XDR_FLOAT_LENGTH > (size_t)xdrLength)
+    if (map->type == FCELL_TYPE) {
+        if (map->xdrOffset + RASTER3D_XDR_FLOAT_LENGTH > (size_t)map->xdrLength)
             return 0;
-        G_xdr_put_float((char *)xdr + xdr_off, src);
-        xdr_off += RASTER3D_XDR_FLOAT_LENGTH;
+        G_xdr_put_float((char *)map->xdr + map->xdrOffset, src);
+        map->xdrOffset += RASTER3D_XDR_FLOAT_LENGTH;
     }
     else {
-        if (xdr_off + RASTER3D_XDR_DOUBLE_LENGTH > (size_t)xdrLength)
+        if (map->xdrOffset + RASTER3D_XDR_DOUBLE_LENGTH >
+            (size_t)map->xdrLength)
             return 0;
-        G_xdr_put_double((char *)xdr + xdr_off, src);
-        xdr_off += RASTER3D_XDR_DOUBLE_LENGTH;
+        G_xdr_put_double((char *)map->xdr + map->xdrOffset, src);
+        map->xdrOffset += RASTER3D_XDR_DOUBLE_LENGTH;
     }
     return 1;
 }
 
 /*---------------------------------------------------------------------------*/
 
-int Rast3d_copy_to_xdr(const void *src, int nofNum)
+/*!
+ * \brief Append values to the buffer of the map for a tile in the file
+ *
+ * Rast3d_init_copy_to_xdr() sets the type of the values and starts at the
+ * beginning of the buffer.
+ *
+ * \param map open map which owns the buffer
+ * \param src values to append
+ * \param nofNum number of values
+ * \return 1 on success, 0 on failure
+ */
+int Rast3d_copy_to_xdr(RASTER3D_Map *map, const void *src, int nofNum)
 {
     int i;
+    int type = map->type;
+    int srcType = map->xdrTileType;
+    int isFloat = (type == FCELL_TYPE);
+    int externLength = map->numLengthExtern;
+    int eltLength = Rast3d_length(srcType);
+    void *xdrTmp = (char *)map->xdr + map->xdrOffset;
+    double tmpValue, *tmp = &tmpValue;
 
-    if (useXdr == RASTER3D_NO_XDR) {
+    if (map->useXdr == RASTER3D_NO_XDR) {
         Rast3d_copy_values(src, 0, srcType, xdrTmp, 0, type, nofNum);
-        xdrTmp = G_incr_void_ptr(xdrTmp, nofNum * Rast3d_extern_length(type));
+        map->xdrOffset += (size_t)nofNum * externLength;
         return 1;
     }
 
@@ -152,11 +148,11 @@ int Rast3d_copy_to_xdr(const void *src, int nofNum)
 
         if (Rast3d_is_null_value_num(src, srcType)) {
             Rast3d_set_xdr_null_num(xdrTmp, isFloat);
-            xdr_off += externLength;
+            map->xdrOffset += externLength;
         }
         else {
             if (type == srcType) {
-                if (!xdr_put(src)) {
+                if (!xdr_put(map, src)) {
                     Rast3d_error("Rast3d_copy_to_xdr: writing xdr failed");
                     return 0;
                 }
@@ -166,7 +162,7 @@ int Rast3d_copy_to_xdr(const void *src, int nofNum)
                     *((float *)tmp) = (float)*((double *)src);
                 else
                     *((double *)tmp) = (double)*((float *)src);
-                if (!xdr_put(tmp)) {
+                if (!xdr_put(map, tmp)) {
                     Rast3d_error("Rast3d_copy_to_xdr: writing xdr failed");
                     return 0;
                 }
@@ -183,50 +179,59 @@ int Rast3d_copy_to_xdr(const void *src, int nofNum)
 
 int Rast3d_init_copy_from_xdr(RASTER3D_Map *map, int dType)
 {
-    xdrTmp = xdr;
-    useXdr = map->useXdr;
-    dstType = dType;
-
-    if (useXdr == RASTER3D_USE_XDR)
-        xdr_off = 0;
-
-    type = map->type;
-    isFloat = (type == FCELL_TYPE);
-    externLength = Rast3d_extern_length(type);
-    eltLength = Rast3d_length(dstType);
-    tmp = &tmpValue;
+    map->xdrOffset = 0;
+    map->xdrTileType = dType;
 
     return 1;
 }
 
 /*---------------------------------------------------------------------------*/
 
-static int xdr_get(void *src)
+static int xdr_get(RASTER3D_Map *map, void *dst)
 {
-    if (isFloat) {
-        if (xdr_off + RASTER3D_XDR_FLOAT_LENGTH > (size_t)xdrLength)
+    if (map->type == FCELL_TYPE) {
+        if (map->xdrOffset + RASTER3D_XDR_FLOAT_LENGTH > (size_t)map->xdrLength)
             return 0;
-        G_xdr_get_float(src, (char *)xdr + xdr_off);
-        xdr_off += RASTER3D_XDR_FLOAT_LENGTH;
+        G_xdr_get_float(dst, (char *)map->xdr + map->xdrOffset);
+        map->xdrOffset += RASTER3D_XDR_FLOAT_LENGTH;
     }
     else {
-        if (xdr_off + RASTER3D_XDR_DOUBLE_LENGTH > (size_t)xdrLength)
+        if (map->xdrOffset + RASTER3D_XDR_DOUBLE_LENGTH >
+            (size_t)map->xdrLength)
             return 0;
-        G_xdr_get_double(src, (char *)xdr + xdr_off);
-        xdr_off += RASTER3D_XDR_DOUBLE_LENGTH;
+        G_xdr_get_double(dst, (char *)map->xdr + map->xdrOffset);
+        map->xdrOffset += RASTER3D_XDR_DOUBLE_LENGTH;
     }
     return 1;
 }
 
 /*---------------------------------------------------------------------------*/
 
-int Rast3d_copy_from_xdr(int nofNum, void *dst)
+/*!
+ * \brief Copy the next values from the buffer of the map for a tile in the file
+ *
+ * Rast3d_init_copy_from_xdr() sets the type of the values in memory and starts
+ * at the beginning of the buffer.
+ *
+ * \param map open map which owns the buffer
+ * \param nofNum number of values
+ * \param dst memory for the values
+ * \return 1 on success, 0 on failure
+ */
+int Rast3d_copy_from_xdr(RASTER3D_Map *map, int nofNum, void *dst)
 {
     int i;
+    int type = map->type;
+    int dstType = map->xdrTileType;
+    int isFloat = (type == FCELL_TYPE);
+    int externLength = map->numLengthExtern;
+    int eltLength = Rast3d_length(dstType);
+    void *xdrTmp = (char *)map->xdr + map->xdrOffset;
+    double tmpValue, *tmp = &tmpValue;
 
-    if (useXdr == RASTER3D_NO_XDR) {
+    if (map->useXdr == RASTER3D_NO_XDR) {
         Rast3d_copy_values(xdrTmp, 0, type, dst, 0, dstType, nofNum);
-        xdrTmp = G_incr_void_ptr(xdrTmp, nofNum * Rast3d_extern_length(type));
+        map->xdrOffset += (size_t)nofNum * externLength;
         return 1;
     }
 
@@ -234,17 +239,17 @@ int Rast3d_copy_from_xdr(int nofNum, void *dst)
 
         if (Rast3d_is_xdr_null_num(xdrTmp, isFloat)) {
             Rast3d_set_null_value(dst, 1, dstType);
-            xdr_off += externLength;
+            map->xdrOffset += externLength;
         }
         else {
             if (type == dstType) {
-                if (!xdr_get(dst)) {
+                if (!xdr_get(map, dst)) {
                     Rast3d_error("Rast3d_copy_from_xdr: reading xdr failed");
                     return 0;
                 }
             }
             else {
-                if (!xdr_get(tmp)) {
+                if (!xdr_get(map, tmp)) {
                     Rast3d_error("Rast3d_copy_from_xdr: reading xdr failed");
                     return 0;
                 }
