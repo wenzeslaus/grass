@@ -230,23 +230,10 @@ int main(int argc, char **argv)
     /* Determine the number of threads */
     threads = atoi(nprocs->answer);
 
-    /* Check if the program name is r3.mapcalc */
-    /* Handle both Unix and Windows path separators */
-    const char *progname = strrchr(argv[0], '/');
-    if (!progname)
-        progname = strrchr(argv[0], '\\');
-    progname = progname ? progname + 1 : argv[0];
-
-    if ((strncmp(progname, "r3.mapcalc", 10) == 0) && (threads != 1)) {
-        threads = 1;
-        nprocs->answer = "1";
-        G_verbose_message(_("r3.mapcalc does not support parallel execution."));
-    }
-
     /* Ensure the proper number of threads is assigned */
     threads = G_set_omp_num_threads(nprocs);
     if (threads > 1)
-        threads = Rast_disable_omp_on_mask(threads);
+        threads = disable_omp_on_mask(threads);
     if (threads < 1)
         G_fatal_error(_("<%d> is not valid number of nprocs."), threads);
 

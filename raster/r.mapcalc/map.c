@@ -35,6 +35,19 @@ void setup_region(void)
     depths = 1;
 }
 
+/* Each thread computes one row at a time. */
+void setup_blocks(expression **map_list G_UNUSED, int num_maps G_UNUSED,
+                  int *block_rows, int *block_depths)
+{
+    *block_rows = 1;
+    *block_depths = 1;
+}
+
+int disable_omp_on_mask(int threads)
+{
+    return Rast_disable_omp_on_mask(threads);
+}
+
 /****************************************************************************/
 
 struct sub_cache {
@@ -678,7 +691,8 @@ int open_output_map(const char *name, int res_type)
     return Rast_open_new((char *)name, res_type);
 }
 
-void put_map_row(int fd, void *buf, int res_type)
+void put_map_row(int fd, void *buf, int res_type, int depth G_UNUSED,
+                 int row G_UNUSED)
 {
     Rast_put_row(fd, buf, res_type);
 }

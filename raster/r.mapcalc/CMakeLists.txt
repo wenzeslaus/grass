@@ -45,7 +45,11 @@ build_program(
     NAME r3.mapcalc
     SOURCES "${r3_mapcalc_SRCS}"
     DEPENDS grass_btree grass_calc grass_gis grass_raster grass_raster3d
-    OPTIONAL_DEPENDS Readline::History Readline::Readline Threads::Threads
+    OPTIONAL_DEPENDS
+        OpenMP::OpenMP_C
+        Readline::History
+        Readline::Readline
+        Threads::Threads
 )
 
 # mapcalc_lex.c is attached to both targets, work around this with build

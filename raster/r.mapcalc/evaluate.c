@@ -17,7 +17,7 @@
 
 /****************************************************************************/
 
-int current_depth;
+int *current_depth;
 int *current_row;
 int depths, rows;
 
@@ -253,7 +253,7 @@ static void evaluate_map(expression *e)
     tid = omp_get_thread_num();
 #endif
     get_map_row(e->data.map.idx[tid], e->data.map.mod,
-                current_depth + e->data.map.depth,
+                current_depth[tid] + e->data.map.depth,
                 current_row[tid] + e->data.map.row, e->data.map.col,
                 e->buf[tid], e->res_type);
 }
@@ -401,14 +401,49 @@ static void error_handler(void *p G_UNUSED)
     }
 }
 
+/* Use no more threads than there are blocks.
+ *
+ * To be called before the maps are opened, because each thread opens all of
+ * them. */
+static int set_threads(int blocks G_UNUSED, int rows_in_block G_UNUSED)
+{
+    int threads = 1;
+#if defined(_OPENMP)
+    threads = omp_get_max_threads();
+    if (threads > blocks && threads > 1) {
+        threads = blocks;
+        omp_set_num_threads(threads);
+        if (rows_in_block > 1)
+            G_verbose_message(_("The number of blocks of rows is less than the "
+                                "number of threads. Set the number of threads "
+                                "to %d."),
+                              threads);
+        else
+            G_verbose_message(
+                _("The number of rows is less than the number of threads. "
+                  "Set the number of threads to be the same as the rows = %d."),
+                threads);
+    }
+#endif
+    return threads;
+}
+
+/* Row of an output in the block of a thread */
+static void *get_block_row(const expression *e, int tid, int row)
+{
+    return G_incr_void_ptr(e->data.bind.block[tid],
+                           (size_t)row * columns * Rast_cell_size(e->res_type));
+}
+
 void execute(expr_list *ee)
 {
     int verbose;
     expr_list *l;
     expression **exp_arr;
     int count, n, i;
+    int block, blocks, row_blocks, block_rows, block_depths, rows_in_block;
     int num_exprs = 0;
-    int threads = 1;
+    int threads;
 
     exprs = ee;
     G_add_error_handler(error_handler, NULL);
@@ -452,6 +487,20 @@ void execute(expr_list *ee)
         prepare_region_from_maps_intersect(map_list, num_maps);
 
     setup_region();
+    setup_blocks(map_list, num_maps, &block_rows, &block_depths);
+
+    /* The blocks are numbered in the order in which they are written. */
+    row_blocks = (rows + block_rows - 1) / block_rows;
+    blocks = row_blocks * ((depths + block_depths - 1) / block_depths);
+    threads = set_threads(blocks, block_rows * block_depths);
+    /* One thread computes row by row, also when there is only one block. */
+    if (threads == 1) {
+        block_rows = block_depths = 1;
+        row_blocks = rows;
+        blocks = rows * depths;
+    }
+    rows_in_block = block_rows * block_depths;
+
     if (rand_calls > 0)
         setup_rand();
 
@@ -474,19 +523,7 @@ void execute(expr_list *ee)
 
     setup_maps();
 
-#if defined(_OPENMP)
-    threads = omp_get_max_threads();
-    /* Make sure the number of threads no more that the number of rows in
-     * rasters */
-    if ((threads > rows) && (threads > 1)) {
-        threads = rows;
-        omp_set_num_threads(threads);
-        G_verbose_message(
-            _("The number of rows is less than the number of threads. "
-              "Set the number of threads to be the same as the rows = %d."),
-            threads);
-    }
-#endif
+    current_depth = (int *)G_malloc(sizeof(int) * threads);
     current_row = (int *)G_malloc(sizeof(int) * threads);
     if (rand_calls > 0) {
         rand_state = G_malloc(sizeof(*rand_state) * threads);
@@ -495,43 +532,78 @@ void execute(expr_list *ee)
     count = rows * depths;
     n = 0;
 
-    verbose = isatty(2);
-    for (current_depth = 0; current_depth < depths; current_depth++) {
-        int row;
-#pragma omp parallel for default(shared) schedule(static, 1) private(i) ordered
-        for (row = 0; row < rows; row++) {
-            if (verbose)
-                G_percent(n, count, 2);
+    /* A thread keeps the rows of its block until the previous one is written.
+     * A single row stays in the buffer of its expression. */
+    for (i = 0; i < num_exprs && rows_in_block > 1; i++) {
+        expression *e = exp_arr[i];
 
-            int tid = 0;
-            struct G_random_state row_rand_state;
+        if (e->type != expr_type_binding)
+            continue;
+        e->data.bind.block = G_malloc(threads * sizeof(void *));
+        for (int t = 0; t < threads; t++)
+            e->data.bind.block[t] = G_malloc((size_t)rows_in_block * columns *
+                                             Rast_cell_size(e->res_type));
+    }
+
+    verbose = isatty(2);
+#pragma omp parallel for default(shared) schedule(static, 1) private(i) ordered
+    for (block = 0; block < blocks; block++) {
+        if (verbose)
+            G_percent(n, count, 2);
+
+        int tid = 0;
+        struct G_random_state row_rand_state;
 #if defined(_OPENMP)
-            tid = omp_get_thread_num();
+        tid = omp_get_thread_num();
 #endif
-            /* calculate through expressions row by row */
-            current_row[tid] = row;
-            if (rand_calls > 0) {
-                G_random_state_for_unit(&row_rand_state, &rand_layout,
-                                        (int64_t)current_depth * rows + row);
-                rand_state[tid] = &row_rand_state;
-            }
-            for (i = 0; i < num_exprs; i++) {
-                expression *e = exp_arr[i];
-                evaluate(e);
-            }
-#pragma omp ordered
-            {
+        int first_depth = block / row_blocks * block_depths;
+        int first_row = block % row_blocks * block_rows;
+        int end_depth = MIN(first_depth + block_depths, depths);
+        int end_row = MIN(first_row + block_rows, rows);
+        int depth, row;
+        int num_rows = 0;
+
+        if (rand_calls > 0)
+            rand_state[tid] = &row_rand_state;
+        for (depth = first_depth; depth < end_depth; depth++) {
+            for (row = first_row; row < end_row; row++) {
+                /* calculate through expressions row by row */
+                current_depth[tid] = depth;
+                current_row[tid] = row;
+                if (rand_calls > 0)
+                    G_random_state_for_unit(&row_rand_state, &rand_layout,
+                                            (int64_t)depth * rows + row);
                 for (i = 0; i < num_exprs; i++) {
                     expression *e = exp_arr[i];
-                    /* write out values to a file row by row */
-                    if (e->type == expr_type_binding) {
-                        put_map_row(e->data.bind.fd, e->buf[tid], e->res_type);
+                    evaluate(e);
+                    if (rows_in_block > 1 && e->type == expr_type_binding)
+                        memcpy(get_block_row(e, tid, num_rows), e->buf[tid],
+                               columns * Rast_cell_size(e->res_type));
+                }
+                num_rows++;
+            }
+        }
+#pragma omp ordered
+        {
+            int block_row = 0;
+            for (depth = first_depth; depth < end_depth; depth++) {
+                for (row = first_row; row < end_row; row++) {
+                    for (i = 0; i < num_exprs; i++) {
+                        expression *e = exp_arr[i];
+                        /* write out values to a file row by row */
+                        if (e->type == expr_type_binding)
+                            put_map_row(e->data.bind.fd,
+                                        rows_in_block > 1
+                                            ? get_block_row(e, tid, block_row)
+                                            : e->buf[tid],
+                                        e->res_type, depth, row);
                     }
+                    block_row++;
                 }
             }
-#pragma omp atomic update
-            n++;
         }
+#pragma omp atomic update
+        n += num_rows;
     }
 
     G_finish_workers();
@@ -572,12 +644,18 @@ void execute(expr_list *ee)
     G_unset_error_routine();
 
     /* Free the memory and make it unreachable */
+    G_free(current_depth);
     G_free(current_row);
     calc_set_random_state(NULL);
     G_free(rand_state);
     rand_state = NULL;
     for (i = 0; i < num_exprs; i++) {
         expression *e = exp_arr[i];
+        if (e->type == expr_type_binding && rows_in_block > 1) {
+            for (int t = 0; t < threads; t++)
+                G_free(e->data.bind.block[t]);
+            G_free(e->data.bind.block);
+        }
         free_buf(e);
         if (e->type == expr_type_function)
             free_argv(e);
@@ -587,6 +665,7 @@ void execute(expr_list *ee)
         }
     }
     G_free(exp_arr);
+    current_depth = NULL;
     current_row = NULL;
     exp_arr = NULL;
 }

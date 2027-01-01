@@ -495,7 +495,7 @@ replicate a calculation.
 <p>If you want other people to be able to verify your results, it's
 preferable to use the <b>seed</b> parameter.
 <p>The values for a given seed depend on the computational region and on
-the number of rand() calls.
+the number of rand() calls (not on the number of threads, <b>nprocs</b>).
 
 <h2>EXAMPLES</h2>
 
@@ -558,6 +558,20 @@ X (map) values supplied and y (newmap) values returned:
 4, 50
 100, 50
 </pre></div>
+
+<h3>Performance</h3>
+
+<p>
+<em>r3.mapcalc</em> computes the output in parallel and writes it with one
+thread, so the gain from threads depends on how much the expression
+computes per cell. Without <b>nprocs</b>, all available threads are used.
+More than 8 threads rarely help, so on machines with many cores, set
+<b>nprocs</b> to 8 or less. The output is the same for any number of
+threads. Memory grows slowly with the number of threads.
+
+<p>
+The output is computed by one thread when the first map in the expression
+is stored in a single tile.
 
 <h2>KNOWN ISSUES</h2>
 
