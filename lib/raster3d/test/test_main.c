@@ -36,7 +36,7 @@ void set_params(void)
     param.unit->key = "unit";
     param.unit->type = TYPE_STRING;
     param.unit->required = NO;
-    param.unit->options = "coord,putget,large";
+    param.unit->options = "coord,putget,large,threads,write";
     param.unit->description = "Choose the unit tests to run";
 
     param.depths = G_define_option();
@@ -132,6 +132,8 @@ int main(int argc, char *argv[])
         returnstat += unit_test_put_get_value();
         returnstat +=
             unit_test_put_get_value_large_file(depths, rows, cols, tile_size);
+        returnstat += unit_test_threads();
+        returnstat += unit_test_write_tiles();
     }
 
     /*Run single tests */
@@ -146,6 +148,10 @@ int main(int argc, char *argv[])
                 if (strcmp(param.unit->answers[i], "large") == 0)
                     returnstat += unit_test_put_get_value_large_file(
                         depths, rows, cols, tile_size);
+                if (strcmp(param.unit->answers[i], "threads") == 0)
+                    returnstat += unit_test_threads();
+                if (strcmp(param.unit->answers[i], "write") == 0)
+                    returnstat += unit_test_write_tiles();
 
                 i++;
             }
