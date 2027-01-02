@@ -198,7 +198,7 @@ void set_params(void)
     param.mask = G_define_flag();
     param.mask->key = 'm';
     param.mask->description =
-        _("Use 3D raster mask (if exists) with input map");
+        _("Use 3D raster mask (if exists) with output map");
 
     return;
 }
@@ -290,6 +290,9 @@ void elev_raster_to_g3d(Database db, RASTER3D_Region region)
                     if (Rast3d_is_null_value_num(&height, DCELL_TYPE))
                         value = null;
 
+                    if (param.mask->answer)
+                        Rast3d_mask_num(db.map, x, y, z, &value, DCELL_TYPE);
+
                     /*Write the value to the 3D map */
                     if (Rast3d_put_double(db.map, x, y, z, value) < 0)
                         fatal_error(db,
@@ -325,6 +328,9 @@ void elev_raster_to_g3d(Database db, RASTER3D_Region region)
                     if (Rast3d_is_null_value_num(&height, DCELL_TYPE))
                         value = Rast3d_get_double(db.map, x, y, z);
 
+                    if (param.mask->answer)
+                        Rast3d_mask_num(db.map, x, y, z, &value, DCELL_TYPE);
+
                     /*Write the value to the 3D map */
                     if (Rast3d_put_double(db.map, x, y, z, value) < 0)
                         fatal_error(db,
@@ -354,7 +360,6 @@ int main(int argc, char *argv[])
     struct GModule *module;
     int cols, rows, i;
     char *name = NULL;
-    int changemask = 0;
     double maxSize;
     Database db;
 
@@ -458,17 +463,6 @@ int main(int argc, char *argv[])
     if (db.map == NULL)
         fatal_error(db, _("Error opening 3D raster map"));
 
-    /*if requested set the Mask on */
-    if (param.mask->answer) {
-        if (Rast3d_mask_file_exists()) {
-            changemask = 0;
-            if (Rast3d_mask_is_off(db.map)) {
-                Rast3d_mask_on(db.map);
-                changemask = 1;
-            }
-        }
-    }
-
     G_message(_("Creating 3D raster map"));
 
     /*For each elevation - input map couple */
@@ -498,13 +492,6 @@ int main(int argc, char *argv[])
         /* Close files */
         close_input_raster_map(db.input);
         close_input_raster_map(db.elev);
-    }
-
-    /*We set the Mask off, if it was off before */
-    if (param.mask->answer) {
-        if (Rast3d_mask_file_exists())
-            if (Rast3d_mask_is_on(db.map) && changemask)
-                Rast3d_mask_off(db.map);
     }
 
     G_debug(2, "Close 3d raster map");
