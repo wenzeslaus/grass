@@ -386,7 +386,7 @@ int main(int argc, char *argv[])
         close_output_map(fd[i]);
 
         /* write history */
-        G_asprintf(&RasterFileName, "%s_%i", param.output->answer, i + 1);
+        G_asprintf(&RasterFileName, "%s_%05d", param.output->answer, i + 1);
         G_debug(4, "Raster map %d Filename: %s", i + 1, RasterFileName);
         Rast_short_history(RasterFileName, "raster", &history);
 
@@ -397,7 +397,7 @@ int main(int argc, char *argv[])
                                    region.depths);
         Rast_append_format_history(&history, "Level z-range: %f to %f",
                                    region.bottom + (i * region.tb_res),
-                                   region.bottom + (i + 1 * region.tb_res));
+                                   region.bottom + ((i + 1) * region.tb_res));
 
         Rast_append_format_history(&history, "Input map full z-range: %f to %f",
                                    inputmap_bounds.bottom, inputmap_bounds.top);
