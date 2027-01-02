@@ -20,6 +20,15 @@ Since the flow lines are computed for each voxel, the flow accumulation computat
 can be more demanding.
 Parameter skip does not influence the flow accumulation computation, parameter direction does.
 
+<p>
+For flow accumulation, a flow line starts in the center of each voxel, unless
+there is no flow in the voxel, and it is counted once in each voxel it
+crosses, including the one where it starts. It is followed to the edge of the
+region, unless it ends before in a place without flow or because of the
+<b>limit</b>. With <code>direction=both</code>, the upstream and the downstream parts are
+counted as one flow line. Flow lines in the vector map can end up to one step
+before the edge of the region.
+
 <h3>Flow line integration</h3>
 Flow line integration can be influenced by several parameters.
 Option <b>step</b> controls the integration step and influences the precision and computational time.
@@ -40,6 +49,11 @@ Note that using <b>a</b> flag results in longer computation time, so consider in
 
 <h2>NOTES</h2>
 
+The flow lines and the flow accumulation are computed in the current 3D
+region (see
+<a href="raster3dintro.html">3D raster data in GRASS</a>). Input
+cells outside of the region are not used.
+<p>
 r3.flow uses Runge-Kutta with adaptive step size
 (<a href="https://en.wikipedia.org/wiki/Cash-Karp_method">Cash-Karp method</a>).
 

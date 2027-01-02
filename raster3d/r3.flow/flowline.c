@@ -19,6 +19,11 @@
 #include "flowline.h"
 #include "voxel_traversal.h"
 
+/* Flow lines are followed to the edge of the region with steps which get
+   shorter until the longest step is this part of the voxel diagonal. The last
+   step is straight. */
+#define MAX_STRAIGHT_STEP 0.1
+
 static void write_segment(struct Map_info *flowline_vec,
                           struct line_pnts *points, struct line_cats *cats,
                           const double *point, int *cat)
@@ -78,6 +83,8 @@ static double get_map_value(RASTER3D_Region *region, RASTER3D_Map *map,
    \param region pointer to current 3D region
    \param seed starting seed (point)
    \param velocity_field pointer to array of 3 3D raster maps
+   \param[in,out] voxels list of voxels crossed by the flow line, filled only
+   for seeds used for flow accumulation
    \param integration pointer to integration struct
    \param flowline_vec pointer to Map_info struct of flowline vector
    \param cats pointer to line_cats struct of flowline vector
@@ -87,38 +94,28 @@ static double get_map_value(RASTER3D_Region *region, RASTER3D_Map *map,
  */
 void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
                       struct Gradient_info *gradient_info,
-                      RASTER3D_Map *flowacc, RASTER3D_Map *sampled_map,
+                      struct Voxel_list *voxels, RASTER3D_Map *sampled_map,
                       struct Integration *integration,
                       struct Map_info *flowline_vec, struct line_cats *cats,
                       struct line_pnts *points, int *cat, int if_table,
                       struct field_info *finfo, dbDriver *driver)
 {
-    int i, j, count;
+    int i, count;
     double delta_t;
     double velocity_norm;
     double point[3], new_point[3];
-    double vel_x, vel_y, vel_z;
+    double vel[3];
     double min_step, max_step;
-    int col, row, depth;
-    int last_col, last_row, last_depth;
-    int coor_diff;
+    double shortening = 1; /* factor for steps close to the edge */
+    const int sign = integration->actual_direction == FLOWDIR_UP ? 1 : -1;
     DCELL scalar_value;
     DCELL sampled_map_value;
-    FCELL value;
-    int *trav_coords;
-    int size, trav_count;
     dbString sql;
     double velocity;
 
     point[0] = seed->x;
     point[1] = seed->y;
     point[2] = seed->z;
-
-    last_col = last_row = last_depth = -1;
-
-    size = 5;
-    value = 0;
-    trav_coords = G_malloc(3 * size * sizeof(int));
 
     if (seed->flowline) {
         /* append first point */
@@ -128,9 +125,9 @@ void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
     count = 1;
     while (count <= integration->limit) {
         if (get_velocity(region, gradient_info, point[0], point[1], point[2],
-                         &vel_x, &vel_y, &vel_z) < 0)
+                         &vel[0], &vel[1], &vel[2]) < 0)
             break; /* outside region */
-        velocity_norm = norm(vel_x, vel_y, vel_z);
+        velocity_norm = norm(vel[0], vel[1], vel[2]);
 
         if (velocity_norm <= VELOCITY_EPSILON)
             break; /* zero velocity means end of propagation */
@@ -144,13 +141,34 @@ void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
                                  integration->cell_size);
         max_step = get_time_step("cell", integration->max_step, velocity_norm,
                                  integration->cell_size);
-        delta_t *= (integration->actual_direction == FLOWDIR_UP ? 1 : -1);
+        delta_t *= sign * shortening;
+        min_step *= shortening;
+        max_step *= shortening;
         if (rk45_integrate_next(region, gradient_info, point, new_point,
                                 &delta_t, &velocity, min_step, max_step,
-                                integration->max_error) < 0)
-            break;
+                                integration->max_error) < 0) {
+            /* The step failed, so the edge of the region or a place without
+               flow is near. */
+            if (!seed->flowaccum)
+                break;
+            if (shortening * integration->max_step <= MAX_STRAIGHT_STEP) {
+                /* The steps are short now, so finish with a straight step over
+                   the edge. Twice the longest step is a margin. */
+                for (i = 0; i < 3; i++)
+                    new_point[i] = point[i] + sign * 2 * max_step * vel[i];
+                /* Inside of the region, flow lines end in a place without flow
+                   and do not cross it. */
+                if (!Rast3d_is_valid_location(region, new_point[1],
+                                              new_point[0], new_point[2]))
+                    traverse(region, point, new_point, voxels);
+                break;
+            }
+            shortening /= 2;
+            continue;
+        }
 
-        if (seed->flowline) {
+        /* Written lines end before the first step out of the region. */
+        if (seed->flowline && shortening == 1) {
             if (if_table) {
                 write_segment(flowline_vec, points, cats, new_point, cat);
                 if (gradient_info->compute_gradient)
@@ -166,37 +184,11 @@ void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
                                  sampled_map ? 1 : 0, *cat - 1);
             }
             else
-                Vect_append_point(points, point[0], point[1], point[2]);
+                Vect_append_point(points, new_point[0], new_point[1],
+                                  new_point[2]);
         }
-        if (seed->flowaccum) {
-            Rast3d_location2coord(region, new_point[1], new_point[0],
-                                  new_point[2], &col, &row, &depth);
-            if (!(last_col == col && last_row == row && last_depth == depth)) {
-                value = Rast3d_get_float(flowacc, col, row, depth);
-                Rast3d_put_float(flowacc, col, row, depth, value + 1);
-                if (last_col >= 0) {
-                    coor_diff = (abs(last_col - col) + abs(last_row - row) +
-                                 abs(last_depth - depth));
-                    /* if not run for the 1. time and previous and next point
-                       coordinates differ by more than 1 voxel coordinate */
-                    if (coor_diff > 1) {
-                        traverse(region, point, new_point, &trav_coords, &size,
-                                 &trav_count);
-                        for (j = 0; j < trav_count; j++) {
-                            value = Rast3d_get_float(
-                                flowacc, trav_coords[3 * j + 0],
-                                trav_coords[3 * j + 1], trav_coords[3 * j + 2]);
-                            Rast3d_put_float(flowacc, trav_coords[3 * j + 0],
-                                             trav_coords[3 * j + 1],
-                                             trav_coords[3 * j + 2], value + 1);
-                        }
-                    }
-                }
-                last_col = col;
-                last_row = row;
-                last_depth = depth;
-            }
-        }
+        if (seed->flowaccum)
+            traverse(region, point, new_point, voxels);
         for (i = 0; i < 3; i++) {
             point[i] = new_point[i];
         }
@@ -213,5 +205,4 @@ void compute_flowline(RASTER3D_Region *region, const struct Seed *seed,
         Vect_reset_cats(cats);
         db_free_string(&sql);
     }
-    G_free(trav_coords);
 }

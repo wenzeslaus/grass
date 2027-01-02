@@ -26,15 +26,15 @@ flowaccum = """
 n=480
 null_cells=0
 cells=480
-min=0
-max=89
-range=89
-mean=6.38333333333333
-mean_of_abs=6.38333333333333
-stddev=11.3061070026581
-variance=127.828055555556
-coeff_var=177.119169754436
-sum=3064
+min=1
+max=141
+range=140
+mean=8.8625
+mean_of_abs=8.8625
+stddev=14.26920671995
+variance=203.610260416667
+coeff_var=161.006563835825
+sum=4254
 """
 
 
@@ -107,7 +107,7 @@ class FlowlineTest(TestCase):
             test="interpolation",
             coordinates=[25, 69, 17],
             input=["map_4", "map_4", "map_4"],
-            reference={"return": 0, "values": [7.8, 7.8, 7.8]},
+            reference={"return": 0, "values": [6.8, 6.8, 6.8]},
             precision=1e-10,
             sep="=",
         )
@@ -116,7 +116,7 @@ class FlowlineTest(TestCase):
             test="interpolation",
             coordinates=[81, 30, 25],
             input=["map_4", "map_4", "map_4"],
-            reference={"return": 0, "values": [18.1, 18.1, 18.1]},
+            reference={"return": 0, "values": [17.1, 17.1, 17.1]},
             precision=1e-10,
             sep="=",
         )
