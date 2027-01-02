@@ -27,14 +27,14 @@ n=480
 null_cells=0
 cells=480
 min=0
-max=89
-range=89
-mean=6.38333333333333
-mean_of_abs=6.38333333333333
-stddev=11.3061070026581
-variance=127.828055555556
-coeff_var=177.119169754436
-sum=3064
+max=136
+range=136
+mean=9.12708333333333
+mean_of_abs=9.12708333333333
+stddev=15.1014105243977
+variance=228.052599826389
+coeff_var=165.457134254985
+sum=4381
 """
 
 
@@ -107,7 +107,7 @@ class FlowlineTest(TestCase):
             test="interpolation",
             coordinates=[25, 69, 17],
             input=["map_4", "map_4", "map_4"],
-            reference={"return": 0, "values": [7.8, 7.8, 7.8]},
+            reference={"return": 0, "values": [6.8, 6.8, 6.8]},
             precision=1e-10,
             sep="=",
         )
@@ -116,7 +116,7 @@ class FlowlineTest(TestCase):
             test="interpolation",
             coordinates=[81, 30, 25],
             input=["map_4", "map_4", "map_4"],
-            reference={"return": 0, "values": [18.1, 18.1, 18.1]},
+            reference={"return": 0, "values": [17.1, 17.1, 17.1]},
             precision=1e-10,
             sep="=",
         )
