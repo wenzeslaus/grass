@@ -392,6 +392,33 @@ of disk space and the access time for the mask.
 
 <P>
 
+\section Threads Threads
+
+<P>
+Different threads can read and write different open maps at the same time. One
+open map can be used by only one thread at a time, even for reading, because
+reading a cell changes the tiles which the map keeps in memory. Threads which
+read the same map need to open it once for each thread. Each open map has its
+own tile cache, so a tool needs to divide the memory for the cache among them.
+
+<P>
+The following is not safe in several threads at the same time:
+
+<UL>
+<LI>Opening and closing maps and changing the defaults or the window. Open the
+  maps before the threads start and close them afterwards. A thread can write
+  all tiles of a new map in cache mode with <TT>Rast3d_flush_all_tiles()</TT>, so
+  that only little work is left for closing.
+</LI>
+<LI>Reading maps with the mask turned on. All maps read the mask from one open
+  map. A map uses it when both <TT>Rast3d_mask_is_on()</TT> for the map and
+  <TT>Rast3d_mask_map_exists()</TT> return 1. The latter works only after the
+  first map is opened.
+</LI>
+</UL>
+
+<P>
+
 \section Include_File Include File
 
 <P>
