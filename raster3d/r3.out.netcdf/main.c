@@ -18,6 +18,7 @@
  *
  *****************************************************************************/
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,6 +120,26 @@ static void setParams(void)
         _("Use 3D raster mask (if exists) with input map");
 }
 
+/* Returns the unit of x and y in the syntax of the UDUNITS library, which the
+   CF conventions require. */
+static const char *get_horizontal_units(void)
+{
+    const double factor = G_database_units_to_meters_factor();
+    char *units;
+
+    /* The factor is not positive when the unit is not known. */
+    if (factor <= 0 || factor == 1)
+        return "meter";
+    if (factor == 1000)
+        return "kilometer";
+    if (fabs(factor - 0.3048) < 1e-9)
+        return "foot";
+    if (fabs(factor - 1200 / 3937.) < 1e-9)
+        return "US_survey_foot";
+    G_asprintf(&units, "%.15g meter", factor);
+    return units;
+}
+
 static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
                                 char write_proj, char *null)
 {
@@ -126,7 +147,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
     size_t i;
     int is_time = 0;
     int is_absolute_time = 0;
-    float c;
+    double c;
     int lat_dimid = 0, lon_dimid = 0, time_dimid = 0;
     int lat_varid = 0, lon_varid = 0, time_varid = 0;
     int dimids[NDIMS];
@@ -198,7 +219,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
         if ((retval = nc_def_dim(ncid, LON_NAME, region->cols, &lon_dimid)))
             ERR(retval);
 
-        if ((retval = nc_def_var(ncid, LON_NAME, NC_FLOAT, 1, &lon_dimid,
+        if ((retval = nc_def_var(ncid, LON_NAME, NC_DOUBLE, 1, &lon_dimid,
                                  &lon_varid)))
             ERR(retval);
 
@@ -216,7 +237,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
         if ((retval = nc_def_dim(ncid, LAT_NAME, region->rows, &lat_dimid)))
             ERR(retval);
 
-        if ((retval = nc_def_var(ncid, LAT_NAME, NC_FLOAT, 1, &lat_dimid,
+        if ((retval = nc_def_var(ncid, LAT_NAME, NC_DOUBLE, 1, &lat_dimid,
                                  &lat_varid)))
             ERR(retval);
 
@@ -231,16 +252,19 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
             ERR(retval);
     }
     else {
+        const char *horizontal_units = get_horizontal_units();
+
         /* X-Axis */
         if ((retval = nc_def_dim(ncid, X_NAME, region->cols, &lon_dimid)))
             ERR(retval);
 
-        if ((retval =
-                 nc_def_var(ncid, X_NAME, NC_FLOAT, 1, &lon_dimid, &lon_varid)))
+        if ((retval = nc_def_var(ncid, X_NAME, NC_DOUBLE, 1, &lon_dimid,
+                                 &lon_varid)))
             ERR(retval);
 
-        if ((retval = nc_put_att_text(ncid, lon_varid, UNITS, strlen("meter"),
-                                      "meter")))
+        if ((retval =
+                 nc_put_att_text(ncid, lon_varid, UNITS,
+                                 strlen(horizontal_units), horizontal_units)))
             ERR(retval);
         if ((retval = nc_put_att_text(ncid, lon_varid, LONG_NAME,
                                       strlen(X_LONG_NAME), X_LONG_NAME)))
@@ -253,12 +277,13 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
         if ((retval = nc_def_dim(ncid, Y_NAME, region->rows, &lat_dimid)))
             ERR(retval);
 
-        if ((retval =
-                 nc_def_var(ncid, Y_NAME, NC_FLOAT, 1, &lat_dimid, &lat_varid)))
+        if ((retval = nc_def_var(ncid, Y_NAME, NC_DOUBLE, 1, &lat_dimid,
+                                 &lat_varid)))
             ERR(retval);
 
-        if ((retval = nc_put_att_text(ncid, lat_varid, UNITS, strlen("meter"),
-                                      "meter")))
+        if ((retval =
+                 nc_put_att_text(ncid, lat_varid, UNITS,
+                                 strlen(horizontal_units), horizontal_units)))
             ERR(retval);
         if ((retval = nc_put_att_text(ncid, lat_varid, LONG_NAME,
                                       strlen(Y_LONG_NAME), Y_LONG_NAME)))
@@ -342,7 +367,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
                      nc_def_dim(ncid, Z_NAME, region->depths, &time_dimid)))
                 ERR(retval);
             ;
-            if ((retval = nc_def_var(ncid, Z_NAME, NC_FLOAT, 1, &time_dimid,
+            if ((retval = nc_def_var(ncid, Z_NAME, NC_DOUBLE, 1, &time_dimid,
                                      &time_varid)))
                 ERR(retval);
             if ((retval = nc_put_att_text(ncid, time_varid, UNITS,
@@ -362,7 +387,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
         /* Default is z unit meter */
         if ((retval = nc_def_dim(ncid, Z_NAME, region->depths, &time_dimid)))
             ERR(retval);
-        if ((retval = nc_def_var(ncid, Z_NAME, NC_FLOAT, 1, &time_dimid,
+        if ((retval = nc_def_var(ncid, Z_NAME, NC_DOUBLE, 1, &time_dimid,
                                  &time_varid)))
             ERR(retval);
         if ((retval = nc_put_att_text(ncid, time_varid, UNITS, strlen("meter"),
@@ -471,13 +496,13 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
 
     for (i = 0; i < (unsigned int)region->cols; i++) {
         c = region->west + i * region->ew_res + 0.5 * region->ew_res;
-        nc_put_var1_float(ncid, lon_varid, &i, &c);
+        nc_put_var1_double(ncid, lon_varid, &i, &c);
     }
 
     for (i = 0; i < (unsigned int)region->rows; i++) {
         /* c = region->south + i * region->ns_res + 0.5 * region->ns_res; */
         c = region->north - i * region->ns_res - 0.5 * region->ns_res;
-        nc_put_var1_float(ncid, lat_varid, &i, &c);
+        nc_put_var1_double(ncid, lat_varid, &i, &c);
     }
 
     for (i = 0; i < (unsigned int)region->depths; i++) {
@@ -488,7 +513,7 @@ static void write_netcdf_header(int ncid, RASTER3D_Region *region, int *varid,
         }
         else {
             c = region->bottom + i * region->tb_res + 0.5 * region->tb_res;
-            nc_put_var1_float(ncid, time_varid, &i, &c);
+            nc_put_var1_double(ncid, time_varid, &i, &c);
         }
     }
 }
