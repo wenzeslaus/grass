@@ -40,6 +40,10 @@ rules give:
   `OMP_NUM_THREADS` works too.
 - Most raster tools with **nprocs** run on one thread when a raster
   mask is present. They say so only in verbose mode (`--verbose`).
+- Most tools that write 3D rasters compress the output with several
+  threads (at most 8), even when they have no **nprocs** option. In
+  tools without the option, the `OMP_NUM_THREADS` variable sets the
+  number of threads.
 - Tools that use threads need GRASS built with OpenMP. Without it, the
   tool runs on one thread, and **nprocs** greater than 1 gives a warning.
 

@@ -26,7 +26,7 @@ static int Rast3d_tile2xdrTile(RASTER3D_Map *map, const void *tile, int rows,
     }
 
     if (nofNum == map->tileSize) {
-        if (!Rast3d_copy_to_xdr(tile, map->tileSize)) {
+        if (!Rast3d_copy_to_xdr(map, tile, map->tileSize)) {
             Rast3d_error("Rast3d_tile2xdrTile: error in Rast3d_copy_to_xdr");
             return 0;
         }
@@ -36,7 +36,7 @@ static int Rast3d_tile2xdrTile(RASTER3D_Map *map, const void *tile, int rows,
     if (xRedundant) {
         for (z = 0; z < depths; z++) {
             for (y = 0; y < rows; y++) {
-                if (!Rast3d_copy_to_xdr(tile, cols)) {
+                if (!Rast3d_copy_to_xdr(map, tile, cols)) {
                     Rast3d_error(
                         "Rast3d_tile2xdrTile: error in Rast3d_copy_to_xdr");
                     return 0;
@@ -52,7 +52,7 @@ static int Rast3d_tile2xdrTile(RASTER3D_Map *map, const void *tile, int rows,
 
     if (yRedundant) {
         for (z = 0; z < depths; z++) {
-            if (!Rast3d_copy_to_xdr(tile, map->tileX * rows)) {
+            if (!Rast3d_copy_to_xdr(map, tile, map->tileX * rows)) {
                 Rast3d_error(
                     "Rast3d_tile2xdrTile: error in Rast3d_copy_to_xdr");
                 return 0;
@@ -62,7 +62,7 @@ static int Rast3d_tile2xdrTile(RASTER3D_Map *map, const void *tile, int rows,
         return 1;
     }
 
-    if (!Rast3d_copy_to_xdr(tile, map->tileXY * depths)) {
+    if (!Rast3d_copy_to_xdr(map, tile, map->tileXY * depths)) {
         Rast3d_error("Rast3d_tile2xdrTile: error in Rast3d_copy_to_xdr");
         return 0;
     }
@@ -71,28 +71,104 @@ static int Rast3d_tile2xdrTile(RASTER3D_Map *map, const void *tile, int rows,
 
 /*---------------------------------------------------------------------------*/
 
-static int Rast3d_writeTileUncompressed(RASTER3D_Map *map, int nofNum)
+/*!
+ * \brief Compute the size of the buffer for a tile as it is stored in the file
+ *
+ * \param map open map
+ * \return number of bytes which Rast3d__encode_tile() needs
+ */
+int Rast3d__encoded_tile_bound(const RASTER3D_Map *map)
 {
-    if (write(map->data_fd, xdr, (size_t)map->numLengthExtern * nofNum) !=
-        (ssize_t)map->numLengthExtern * nofNum) {
-        Rast3d_error("Rast3d_writeTileUncompressed: can't write file.");
-        return 0;
-    }
-
-    return 1;
+    if (map->compression == RASTER3D_NO_COMPRESSION)
+        return map->tileSize * map->numLengthExtern;
+    return Rast3d__fpcompress_encode_bound(map->tileSize,
+                                           map->type == FCELL_TYPE);
 }
 
 /*---------------------------------------------------------------------------*/
 
-static int Rast3d_writeTileCompressed(RASTER3D_Map *map, int nofNum)
+/*!
+ * \brief Convert a tile to the bytes which are stored in the file
+ *
+ * This updates the range of the map and uses its buffers xdr and tmpCompress.
+ * It does not use the file, the index, or the cache.
+ *
+ * \param map map open for writing
+ * \param tileIndex index of the tile
+ * \param tile cells of the tile
+ * \param type type of the cells in tile, FCELL_TYPE or DCELL_TYPE
+ * \param dst buffer for the result with at least the size from
+ *        Rast3d__encoded_tile_bound()
+ * \return number of bytes in dst, or 0 on failure
+ */
+int Rast3d__encode_tile(RASTER3D_Map *map, int tileIndex, const void *tile,
+                        int type, unsigned char *dst)
 {
-    if (!Rast3d_fpcompress_write_xdr_nums(map->data_fd, xdr, nofNum,
-                                          map->precision, tmpCompress,
-                                          map->type == FCELL_TYPE)) {
-        Rast3d_error("Rast3d_writeTileCompressed: error in "
-                     "Rast3d_fpcompress_write_xdr_nums");
+    int rows, cols, depths, xRedundant, yRedundant, zRedundant, nofNum;
+
+    nofNum = Rast3d_compute_clipped_tile_dimensions(map, tileIndex, &rows,
+                                                    &cols, &depths, &xRedundant,
+                                                    &yRedundant, &zRedundant);
+
+    Rast3d_range_update_from_tile(map, tile, rows, cols, depths, xRedundant,
+                                  yRedundant, zRedundant, nofNum, type);
+
+    if (!Rast3d_tile2xdrTile(map, tile, rows, cols, depths, xRedundant,
+                             yRedundant, zRedundant, nofNum, type)) {
+        Rast3d_error("Rast3d__encode_tile: error in Rast3d_tile2xdrTile");
         return 0;
     }
+
+    if (map->compression == RASTER3D_NO_COMPRESSION) {
+        int nBytes = nofNum * map->numLengthExtern;
+
+        memcpy(dst, map->xdr, nBytes);
+        return nBytes;
+    }
+    return Rast3d__fpcompress_encode_xdr_nums(map->xdr, nofNum, map->precision,
+                                              map->tmpCompress,
+                                              map->type == FCELL_TYPE, dst);
+}
+
+/*---------------------------------------------------------------------------*/
+
+/*!
+ * \brief Append a tile from Rast3d__encode_tile() to the file
+ *
+ * The position of the tile is stored only when the whole tile is written, so a
+ * tile which failed is still missing and can be written again.
+ *
+ * \param map map open for writing
+ * \param tileIndex index of the tile
+ * \param src bytes to write
+ * \param nBytes number of bytes
+ * \return 1 on success, 0 on failure
+ */
+int Rast3d__write_encoded_tile(RASTER3D_Map *map, int tileIndex,
+                               const unsigned char *src, int nBytes)
+{
+    long offset = lseek(map->data_fd, (long)0, SEEK_END);
+    int nWritten = 0;
+
+    if (offset == -1) {
+        Rast3d_error("Rast3d__write_encoded_tile: can't position file");
+        return 0;
+    }
+
+    while (nWritten < nBytes) {
+        int n = write(map->data_fd, src + nWritten, nBytes - nWritten);
+
+        if (n <= 0) {
+            G_warning(_("Unable to write 3D raster map <%s>: %s"),
+                      map->fileName, strerror(errno));
+            Rast3d_error("Rast3d__write_encoded_tile: can't write file");
+            return 0;
+        }
+        nWritten += n;
+    }
+
+    map->index[tileIndex] = offset;
+    map->tileLength[tileIndex] = nBytes;
 
     return 1;
 }
@@ -129,7 +205,8 @@ static int Rast3d_writeTileCompressed(RASTER3D_Map *map, int nofNum)
 int Rast3d_write_tile(RASTER3D_Map *map, int tileIndex, const void *tile,
                       int type)
 {
-    int rows, cols, depths, xRedundant, yRedundant, zRedundant, nofNum;
+    int nBytes, status;
+    unsigned char *buffer;
 
     /* valid tileIndex ? */
     if ((tileIndex >= map->nTiles) || (tileIndex < 0))
@@ -139,51 +216,20 @@ int Rast3d_write_tile(RASTER3D_Map *map, int tileIndex, const void *tile,
     if (map->index[tileIndex] != -1)
         return 2;
 
-    /* save the file position */
-    map->index[tileIndex] = lseek(map->data_fd, (long)0, SEEK_END);
-    if (map->index[tileIndex] == -1) {
-        Rast3d_error("Rast3d_write_tile: can't position file");
+    buffer = Rast3d_malloc(Rast3d__encoded_tile_bound(map));
+    if (buffer == NULL) {
+        Rast3d_error("Rast3d_write_tile: error in Rast3d_malloc");
         return 0;
     }
 
-    nofNum = Rast3d_compute_clipped_tile_dimensions(map, tileIndex, &rows,
-                                                    &cols, &depths, &xRedundant,
-                                                    &yRedundant, &zRedundant);
+    nBytes = Rast3d__encode_tile(map, tileIndex, tile, type, buffer);
+    status = nBytes > 0 &&
+             Rast3d__write_encoded_tile(map, tileIndex, buffer, nBytes);
+    Rast3d_free(buffer);
+    if (!status)
+        Rast3d_error("Rast3d_write_tile: can't write tile");
 
-    Rast3d_range_update_from_tile(map, tile, rows, cols, depths, xRedundant,
-                                  yRedundant, zRedundant, nofNum, type);
-
-    if (!Rast3d_tile2xdrTile(map, tile, rows, cols, depths, xRedundant,
-                             yRedundant, zRedundant, nofNum, type)) {
-        Rast3d_error("Rast3d_write_tile: error in Rast3d_tile2xdrTile");
-        return 0;
-    }
-
-    if (map->compression == RASTER3D_NO_COMPRESSION) {
-        if (!Rast3d_writeTileUncompressed(map, nofNum)) {
-            Rast3d_error(
-                "Rast3d_write_tile: error in Rast3d_writeTileUncompressed");
-            return 0;
-        }
-    }
-    else {
-        if (!Rast3d_writeTileCompressed(map, nofNum)) {
-            Rast3d_error(
-                "Rast3d_write_tile: error in Rast3d_writeTileCompressed");
-            return 0;
-        }
-    }
-
-    /* compute the length */
-    map->tileLength[tileIndex] =
-        lseek(map->data_fd, (long)0, SEEK_END) - map->index[tileIndex];
-    if (map->tileLength[tileIndex] == -1) {
-        int err = errno;
-        G_fatal_error(_("File read/write operation failed: %s (%d)"),
-                      strerror(err), err);
-    }
-
-    return 1;
+    return status;
 }
 
 /*---------------------------------------------------------------------------*/

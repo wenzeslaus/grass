@@ -174,6 +174,9 @@ int Rast3d_close(RASTER3D_Map *map)
     else
         Rast3d_free(map->data);
 
+    Rast3d_free(map->tmpCompress);
+    Rast3d_free(map->xdr);
+
     if (map->operation == RASTER3D_WRITE_DATA)
         if (!Rast3d_write_header(
                 map, map->region.proj, map->region.zone, map->region.north,

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include "raster3d_intern.h"
@@ -10,6 +11,9 @@
 #define XDR_DOUBLE_NOF_EXP_BYTES 2
 #define XDR_FLOAT_LENGTH         4
 #define XDR_FLOAT_NOF_EXP_BYTES  1
+
+/* Number of ZLIB in the list of compressors in lib/gis/compress.h */
+#define ZLIB_COMPRESSOR          2
 
 /*--------------------------------------------------------------------------*/
 
@@ -682,11 +686,12 @@ static void G_fpcompress_rearrangeDecodeDoubles(unsigned char *src, int size,
 
 /*--------------------------------------------------------------------------*/
 
-int Rast3d_fpcompress_write_xdr_nums(int fd, char *src, int nofNum,
-                                     int precision, char *compressBuf,
-                                     int isFloat)
+/* Sort the bytes of the values in src by their position in the value, because
+ * they compress better that way. The first byte of compressBuf says that RLE is
+ * not used. Returns the number of bytes in compressBuf. */
+static int rearrange_xdr_nums(char *src, int nofNum, int precision,
+                              char *compressBuf, int isFloat)
 {
-    int status;
     int nBytes;
     int offsetMantissa;
 
@@ -700,8 +705,74 @@ int Rast3d_fpcompress_write_xdr_nums(int fd, char *src, int nofNum,
             (unsigned char *)(compressBuf + 1), &nBytes, &offsetMantissa);
 
     *compressBuf = 0;
-    status =
-        G_write_compressed(fd, (unsigned char *)compressBuf, nBytes + 1, 2);
+    return nBytes + 1;
+}
+
+/*--------------------------------------------------------------------------*/
+
+/*!
+ * \brief Compute the size of the buffer for compressing values
+ *
+ * \param nofNum number of values
+ * \param isFloat 1 for FCELL_TYPE, 0 for DCELL_TYPE in the file
+ * \return number of bytes which Rast3d__fpcompress_encode_xdr_nums() needs
+ */
+int Rast3d__fpcompress_encode_bound(int nofNum, int isFloat)
+{
+    int nBytes = nofNum * (isFloat ? XDR_FLOAT_LENGTH : XDR_DOUBLE_LENGTH);
+
+    /* One byte says if the rest is compressed. At most two bytes come before
+     * the rearranged values, which do not take more space than the values. */
+    return 1 + G_compress_bound(nBytes + 2, ZLIB_COMPRESSOR);
+}
+
+/*--------------------------------------------------------------------------*/
+
+/*!
+ * \brief Compress values into a buffer
+ *
+ * The result is what Rast3d_fpcompress_write_xdr_nums() writes to the file, so
+ * it has the format of G_write_compressed(). The function can be called from
+ * several threads when they use different buffers.
+ *
+ * \param src values in the format of the file
+ * \param nofNum number of values
+ * \param precision number of bits of the mantissa to keep
+ * \param compressBuf buffer for the rearranged values
+ * \param isFloat 1 for FCELL_TYPE, 0 for DCELL_TYPE in the file
+ * \param dst buffer for the result with at least the size from
+ *        Rast3d__fpcompress_encode_bound()
+ * \return number of bytes in dst
+ */
+int Rast3d__fpcompress_encode_xdr_nums(char *src, int nofNum, int precision,
+                                       char *compressBuf, int isFloat,
+                                       unsigned char *dst)
+{
+    int nBytes =
+        rearrange_xdr_nums(src, nofNum, precision, compressBuf, isFloat);
+    int nCompressed =
+        G_compress((unsigned char *)compressBuf, nBytes, dst + 1,
+                   G_compress_bound(nBytes, ZLIB_COMPRESSOR), ZLIB_COMPRESSOR);
+
+    if (nCompressed > 0 && nCompressed < nBytes) {
+        dst[0] = '1';
+        return nCompressed + 1;
+    }
+    dst[0] = '0';
+    memcpy(dst + 1, compressBuf, nBytes);
+    return nBytes + 1;
+}
+
+/*--------------------------------------------------------------------------*/
+
+int Rast3d_fpcompress_write_xdr_nums(int fd, char *src, int nofNum,
+                                     int precision, char *compressBuf,
+                                     int isFloat)
+{
+    int nBytes =
+        rearrange_xdr_nums(src, nofNum, precision, compressBuf, isFloat);
+    int status = G_write_compressed(fd, (unsigned char *)compressBuf, nBytes,
+                                    ZLIB_COMPRESSOR);
 
     if (status < 0) {
         Rast3d_error("Rast3d_fpcompress_write_xdr_nums: write error");
