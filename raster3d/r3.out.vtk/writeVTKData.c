@@ -122,6 +122,9 @@ void write_vtk_points(input_maps *in, FILE *fp, RASTER3D_Region region, int dp,
     G_debug(3, _("write_vtk_points: Writing point coordinates"));
 
     for (z = 0; z < depths; z++) {
+        /* Points of a structured grid are from the bottom surface (0) to the
+           top surface (1). With only one depth, they are in the middle. */
+        const double position = depths > 1 ? (double)z / (depths - 1) : 0.5;
 
         for (y = 0; y < rows; y++) {
             G_percent(percentage, (rows * depths - 1), 10);
@@ -153,8 +156,7 @@ void write_vtk_points(input_maps *in, FILE *fp, RASTER3D_Region region, int dp,
                     ycoor = region.north -
                             (region.ns_res / 2 + region.ns_res * (y));
                     zcoor =
-                        (bottomval + z * (topval - bottomval) / (depths - 1)) *
-                        scale;
+                        (bottomval + position * (topval - bottomval)) * scale;
 
                     xcoor -= x_extent;
                     ycoor -= y_extent;
