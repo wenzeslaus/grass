@@ -9,6 +9,8 @@
    \author Anna Petrasova
  */
 
+#include <math.h>
+
 #include <grass/gis.h>
 #include <grass/raster3d.h>
 
@@ -16,34 +18,47 @@
 #include "interpolate.h"
 
 /*!
-   \brief Finds 8 nearest voxels from a point.
+   \brief Finds 8 nearest voxels from a point and its position among them.
+
+   The voxels and the relative coordinates are derived from the same numbers.
+   When a point is in the center of a voxel, rounding decides which of the
+   neighboring voxels are used, and the relative coordinates (0 or 1) need to
+   match that.
 
    \param region pointer to current 3D region
    \param north,east,top geographic coordinates
    \param[out] x,y,z pointer to indices of neighbouring voxels
+   \param[out] rel_x,rel_y,rel_z relative coordinates (0 - 1) of the point
+   between the centers of the voxels, from west, south, and bottom
  */
 static void find_nearest_voxels(RASTER3D_Region *region, const double north,
                                 const double east, const double top, int *x,
-                                int *y, int *z)
+                                int *y, int *z, double *rel_x, double *rel_y,
+                                double *rel_z)
 {
-    double n_minus, e_minus, t_minus;
-    double n_plus, e_plus, t_plus;
+    int i;
+    double col, row, depth;
+    double min_col, min_row, min_depth;
 
-    n_minus = north - region->ns_res / 2;
-    n_plus = north + region->ns_res / 2;
-    e_minus = east - region->ew_res / 2;
-    e_plus = east + region->ew_res / 2;
-    t_minus = top - region->tb_res / 2;
-    t_plus = top + region->tb_res / 2;
+    /* Distance in voxels from the center of the first voxel, which is in the
+       southwestern bottom corner */
+    col = (east - region->west) / region->ew_res - 0.5;
+    row = (north - region->south) / region->ns_res - 0.5;
+    depth = (top - region->bottom) / region->tb_res - 0.5;
 
-    Rast3d_location2coord(region, n_minus, e_minus, t_minus, x++, y++, z++);
-    Rast3d_location2coord(region, n_minus, e_plus, t_minus, x++, y++, z++);
-    Rast3d_location2coord(region, n_plus, e_minus, t_minus, x++, y++, z++);
-    Rast3d_location2coord(region, n_plus, e_plus, t_minus, x++, y++, z++);
-    Rast3d_location2coord(region, n_minus, e_minus, t_plus, x++, y++, z++);
-    Rast3d_location2coord(region, n_minus, e_plus, t_plus, x++, y++, z++);
-    Rast3d_location2coord(region, n_plus, e_minus, t_plus, x++, y++, z++);
-    Rast3d_location2coord(region, n_plus, e_plus, t_plus, x, y, z);
+    min_col = floor(col);
+    min_row = floor(row);
+    min_depth = floor(depth);
+
+    for (i = 0; i < 8; i++) {
+        x[i] = (int)min_col + i % 2;
+        y[i] = region->rows - 1 - ((int)min_row + i / 2 % 2);
+        z[i] = (int)min_depth + i / 4;
+    }
+
+    *rel_x = col - min_col;
+    *rel_y = row - min_row;
+    *rel_z = depth - min_depth;
 }
 
 /*!
@@ -89,41 +104,25 @@ static void trilinear_interpolation(const double *array_values, const double x,
 }
 
 /*!
-   \brief Converts geographic to relative coordinates
-
-   Converts geographic to relative coordinates
-   which are needed for trilinear interpolation.
-
+   \brief Gets value of a cell of the current region.
 
    \param region pointer to current 3D region
-   \param north,east,top geographic coordinates
-   \param[out] x,y,z pointer to relative coordinates (0 - 1)
+   \param map 3D raster map
+   \param x,y,z indices of the cell in the current region
+
+   \return value resampled to the region, null for a cell out of region
  */
-static void get_relative_coords_for_interp(RASTER3D_Region *region,
-                                           const double north,
-                                           const double east, const double top,
-                                           double *x, double *y, double *z)
+static double get_cell_value(const RASTER3D_Region *region, RASTER3D_Map *map,
+                             int x, int y, int z)
 {
-    int col, row, depth;
-    double temp;
+    double value;
 
-    Rast3d_location2coord(region, north, east, top, &col, &row, &depth);
-
-    /* x */
-    temp = east - region->west - col * region->ew_res;
-    *x = (temp > region->ew_res / 2 ? temp - region->ew_res / 2
-                                    : temp + region->ew_res / 2) /
-         region->ew_res;
-    /* y */
-    temp = north - region->south - (region->rows - row - 1) * region->ns_res;
-    *y = (temp > region->ns_res / 2 ? temp - region->ns_res / 2
-                                    : temp + region->ns_res / 2) /
-         region->ns_res;
-    /* z */
-    temp = top - region->bottom - depth * region->tb_res;
-    *z = (temp > region->tb_res / 2 ? temp - region->tb_res / 2
-                                    : temp + region->tb_res / 2) /
-         region->tb_res;
+    if (x < 0 || y < 0 || z < 0 || x >= region->cols || y >= region->rows ||
+        z >= region->depths) {
+        Rast_set_d_null_value(&value, 1);
+        return value;
+    }
+    return Rast3d_get_double(map, x, y, z);
 }
 
 /*!
@@ -148,29 +147,23 @@ int interpolate_velocity(RASTER3D_Region *region, RASTER3D_Map **map,
     double interpolated[3];
     int x[8], y[8], z[8];
     double rel_x, rel_y, rel_z;
-    int type;
 
     /* check if we are out of region, any array should work */
     if (!Rast3d_is_valid_location(region, north, east, top))
         return -1;
 
-    find_nearest_voxels(region, north, east, top, x, y, z);
+    find_nearest_voxels(region, north, east, top, x, y, z, &rel_x, &rel_y,
+                        &rel_z);
     /* get values of the nearest cells */
     for (i = 0; i < 3; i++) {
-        type = Rast3d_tile_type_map(map[i]);
         for (j = 0; j < 8; j++) {
-
-            Rast3d_get_value_region(map[i], x[j], y[j], z[j], &value, type);
-            if (Rast_is_null_value(&value, type))
+            value = get_cell_value(region, map[i], x[j], y[j], z[j]);
+            if (Rast_is_d_null_value(&value))
                 values[i * 8 + j] = 0;
             else
                 values[i * 8 + j] = value;
         }
     }
-
-    /* compute weights */
-    get_relative_coords_for_interp(region, north, east, top, &rel_x, &rel_y,
-                                   &rel_z);
 
     trilinear_interpolation(values, rel_x, rel_y, rel_z, interpolated);
     *vel_x = interpolated[0];
@@ -223,7 +216,8 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
     grad_y.sx = grad_y.sy = grad_y.sz = 4;
     grad_z.sx = grad_z.sy = grad_z.sz = 4;
 
-    find_nearest_voxels(region, north, east, top, near_x, near_y, near_z);
+    find_nearest_voxels(region, north, east, top, near_x, near_y, near_z,
+                        &rel_x, &rel_y, &rel_z);
     minx = near_x[0];
     maxx = near_x[7];
     miny = near_y[7];
@@ -292,8 +286,12 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
         }
 
         /* get the 4x4x4 block of the array */
-        Rast3d_get_block(gradient_info->scalar_map, minx, miny, minz, 4, 4, 4,
-                         array.array, DCELL_TYPE);
+        for (d = 0; d < 4; d++)
+            for (r = 0; r < 4; r++)
+                for (c = 0; c < 4; c++)
+                    RASTER3D_ARRAY_ACCESS(&array, c, r, d) =
+                        get_cell_value(region, gradient_info->scalar_map,
+                                       minx + c, miny + r, minz + d);
         Rast3d_gradient_double(&array, step, &grad_x, &grad_y, &grad_z);
         grad_xyz[0] = &grad_x;
         grad_xyz[1] = &grad_y;
@@ -317,8 +315,6 @@ int get_gradient(RASTER3D_Region *region, struct Gradient_info *gradient_info,
                     }
         }
     }
-    get_relative_coords_for_interp(region, north, east, top, &rel_x, &rel_y,
-                                   &rel_z);
     trilinear_interpolation(gradient_info->neighbors_values, rel_x, rel_y,
                             rel_z, interpolated);
 

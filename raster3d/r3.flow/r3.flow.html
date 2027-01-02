@@ -40,6 +40,11 @@ Note that using <b>a</b> flag results in longer computation time, so consider in
 
 <h2>NOTES</h2>
 
+The flow lines and the flow accumulation are computed in the current 3D
+region (see
+<a href="raster3dintro.html">3D raster data in GRASS</a>). Input
+cells outside of the region are not used.
+<p>
 r3.flow uses Runge-Kutta with adaptive step size
 (<a href="https://en.wikipedia.org/wiki/Cash-Karp_method">Cash-Karp method</a>).
 
